@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Smart Clipboard Notes</string>
+    <string name="process_text_label">Save to Smart Notes</string>
+</resources>
