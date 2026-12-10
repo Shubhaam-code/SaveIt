@@ -2,6 +2,7 @@ package com.smartclipboard.notes.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,10 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
@@ -26,6 +29,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,15 +66,16 @@ fun formatNoteDate(timestamp: Long): String = remember(timestamp) {
 @Composable
 fun NoteListCard(
     note: NoteEntity,
-    folderName: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onTopicClick: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val showMenu = onTogglePin != null || onEdit != null || onDelete != null
+    val hasTopic = note.topic.isNotBlank()
 
     Surface(
         modifier = modifier
@@ -87,16 +92,46 @@ fun NoteListCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = BrandPurpleLight
-                ) {
-                    Text(
-                        text = folderName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                when {
+                    hasTopic -> {
+                        Surface(
+                            modifier = if (onTopicClick != null) {
+                                Modifier.clickable(onClick = onTopicClick)
+                            } else {
+                                Modifier
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = BrandPurpleLight
+                        ) {
+                            Text(
+                                text = note.topic,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    onTopicClick != null -> {
+                        Surface(
+                            modifier = Modifier.clickable(onClick = onTopicClick),
+                            shape = RoundedCornerShape(12.dp),
+                            color = LightSurfaceVariant
+                        ) {
+                            Text(
+                                text = "+ Add Topic",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    else -> {
+                        Spacer(modifier = Modifier.width(1.dp))
+                    }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -333,33 +368,144 @@ fun FolderNameDialog(
 }
 
 @Composable
-fun AddNoteDialog(
-    folderName: String,
+fun TopicEditorDialog(
+    initialTopic: String,
     onDismiss: () -> Unit,
-    onSave: (content: String) -> Unit
+    onSave: (String) -> Unit
 ) {
-    var content by remember { mutableStateOf("") }
+    var topic by remember(initialTopic) { mutableStateOf(initialTopic) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = LightSurface,
-        title = { Text("Add Note to $folderName") },
+        title = { Text(if (initialTopic.isBlank()) "Add Topic" else "Edit Topic") },
         text = {
             OutlinedTextField(
-                value = content,
-                onValueChange = { content = it },
-                label = { Text("Note content") },
-                minLines = 4,
-                maxLines = 8,
+                value = topic,
+                onValueChange = { topic = it },
+                label = { Text("Topic") },
+                placeholder = { Text("e.g. Interfaces, Hooks, Decorators") },
+                trailingIcon = {
+                    if (topic.isNotEmpty()) {
+                        IconButton(onClick = { topic = "" }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Clear,
+                                contentDescription = "Remove topic"
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
         },
         confirmButton = {
+            TextButton(onClick = { onSave(topic) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+fun AddNoteDialog(
+    folderName: String,
+    existingTopics: List<String>,
+    onDismiss: () -> Unit,
+    onSave: (content: String, topic: String) -> Unit
+) {
+    NoteEditorDialog(
+        dialogTitle = "Add Note to $folderName",
+        initialContent = "",
+        initialTopic = "",
+        existingTopics = existingTopics,
+        confirmLabel = "Save",
+        onDismiss = onDismiss,
+        onConfirm = onSave
+    )
+}
+
+@Composable
+fun EditNoteDialog(
+    initialContent: String,
+    initialTopic: String,
+    existingTopics: List<String>,
+    onDismiss: () -> Unit,
+    onConfirm: (content: String, topic: String) -> Unit
+) {
+    NoteEditorDialog(
+        dialogTitle = "Edit Note",
+        initialContent = initialContent,
+        initialTopic = initialTopic,
+        existingTopics = existingTopics,
+        confirmLabel = "Save",
+        onDismiss = onDismiss,
+        onConfirm = onConfirm
+    )
+}
+
+@Composable
+private fun NoteEditorDialog(
+    dialogTitle: String,
+    initialContent: String,
+    initialTopic: String,
+    existingTopics: List<String>,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: (content: String, topic: String) -> Unit
+) {
+    var content by remember(initialContent) { mutableStateOf(initialContent) }
+    var topic by remember(initialTopic) { mutableStateOf(initialTopic) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = LightSurface,
+        title = { Text(dialogTitle) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = topic,
+                    onValueChange = { topic = it },
+                    label = { Text("Topic (optional)") },
+                    placeholder = { Text("e.g. Interfaces, Hooks, Decorators") },
+                    trailingIcon = {
+                        if (topic.isNotEmpty()) {
+                            IconButton(onClick = { topic = "" }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Clear,
+                                    contentDescription = "Remove topic"
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    label = { Text("Note content") },
+                    minLines = 4,
+                    maxLines = 8,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
             TextButton(
-                onClick = { onSave(content) },
+                onClick = { onConfirm(content, topic) },
                 enabled = content.isNotBlank()
             ) {
-                Text("Save")
+                Text(confirmLabel)
             }
         },
         dismissButton = {
@@ -385,44 +531,6 @@ fun DeleteConfirmDialog(
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text("Delete", color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-fun EditNoteDialog(
-    initialContent: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var text by remember(initialContent) { mutableStateOf(initialContent) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = LightSurface,
-        title = { Text("Edit Note") },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text("Note content") },
-                minLines = 4,
-                maxLines = 10,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(text) },
-                enabled = text.isNotBlank()
-            ) {
-                Text("Save")
             }
         },
         dismissButton = {

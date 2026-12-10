@@ -1,8 +1,5 @@
 package com.smartclipboard.notes.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -21,8 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PushPin
@@ -43,11 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.smartclipboard.notes.ui.SmartNotesUiState
-import com.smartclipboard.notes.ui.components.DeleteConfirmDialog
 import com.smartclipboard.notes.ui.components.EditNoteDialog
 import com.smartclipboard.notes.ui.components.EmptyStateView
 import com.smartclipboard.notes.ui.components.formatNoteDate
@@ -63,13 +54,10 @@ fun NoteDetailsScreen(
     noteId: Long,
     uiState: SmartNotesUiState,
     onBack: () -> Unit,
-    onCopyMessage: (String) -> Unit,
     onTogglePin: (Long) -> Unit,
-    onEditNote: (Long, String) -> Unit,
-    onDeleteNote: (Long, () -> Unit) -> Unit,
+    onEditNote: (Long, String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val note = remember(uiState.allNotes, noteId) {
         uiState.allNotes.firstOrNull { it.id == noteId }
     }
@@ -78,7 +66,6 @@ fun NoteDetailsScreen(
     }
 
     var showEditDialog by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -101,6 +88,12 @@ fun NoteDetailsScreen(
                 },
                 actions = {
                     if (note != null) {
+                        IconButton(onClick = { showEditDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = "Edit note and topic"
+                            )
+                        }
                         IconButton(onClick = { onTogglePin(note.id) }) {
                             Icon(
                                 imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
@@ -111,42 +104,6 @@ fun NoteDetailsScreen(
                     }
                 }
             )
-        },
-        bottomBar = {
-            if (note != null) {
-                Surface(
-                    color = LightSurface,
-                    border = BorderStroke(1.dp, LightBorder)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        NoteActionButton(
-                            icon = Icons.Outlined.ContentCopy,
-                            label = "Copy",
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("SaveIt Note", note.content))
-                                onCopyMessage("Copied to clipboard")
-                            }
-                        )
-                        NoteActionButton(
-                            icon = Icons.Outlined.Edit,
-                            label = "Edit",
-                            onClick = { showEditDialog = true }
-                        )
-                        NoteActionButton(
-                            icon = Icons.Outlined.Delete,
-                            label = "Delete",
-                            isDestructive = true,
-                            onClick = { showDeleteDialog = true }
-                        )
-                    }
-                }
-            }
         }
     ) { innerPadding ->
         if (note == null) {
@@ -180,35 +137,36 @@ fun NoteDetailsScreen(
                     shadowElevation = 1.dp
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        if (note.topic.isNotBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = BrandPurpleLight
                             ) {
                                 Text(
-                                    text = folderName,
+                                    text = note.topic,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Folder: $folderName",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Text(
                                 text = formatNoteDate(note.createdAt),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Text(
-                            text = "Source: ${note.source} • ${note.content.length} chars",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
 
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 12.dp),
@@ -231,54 +189,13 @@ fun NoteDetailsScreen(
     if (showEditDialog && note != null) {
         EditNoteDialog(
             initialContent = note.content,
+            initialTopic = note.topic,
+            existingTopics = uiState.availableTopics,
             onDismiss = { showEditDialog = false },
-            onConfirm = { newContent ->
-                onEditNote(note.id, newContent)
+            onConfirm = { newContent, newTopic ->
+                onEditNote(note.id, newContent, newTopic)
                 showEditDialog = false
             }
-        )
-    }
-
-    if (showDeleteDialog && note != null) {
-        DeleteConfirmDialog(
-            title = "Delete Note",
-            message = "Delete this note permanently?",
-            onDismiss = { showDeleteDialog = false },
-            onConfirm = {
-                showDeleteDialog = false
-                onDeleteNote(note.id, onBack)
-            }
-        )
-    }
-}
-
-@Composable
-private fun NoteActionButton(
-    icon: ImageVector,
-    label: String,
-    isDestructive: Boolean = false,
-    onClick: () -> Unit
-) {
-    val tint = if (isDestructive) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        IconButton(onClick = onClick) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(21.dp)
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = tint
         )
     }
 }

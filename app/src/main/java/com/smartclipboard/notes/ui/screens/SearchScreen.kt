@@ -2,6 +2,7 @@ package com.smartclipboard.notes.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -23,6 +25,8 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,21 +65,26 @@ fun SearchScreen(
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
+    var selectedTopic by remember { mutableStateOf<String?>(null) }
     val trimmedQuery = query.trim()
 
-    val folderNamesById = remember(uiState.folders) {
-        uiState.folders.associate { it.id to it.name }
-    }
-
-    val matchingFolders = remember(uiState.folders, trimmedQuery) {
-        if (trimmedQuery.isEmpty()) emptyList()
+    val matchingFolders = remember(uiState.folders, trimmedQuery, selectedTopic) {
+        if (trimmedQuery.isEmpty() || selectedTopic != null) emptyList()
         else uiState.folders.filter { it.name.contains(trimmedQuery, ignoreCase = true) }
     }
 
-    val matchingNotes = remember(uiState.allNotes, trimmedQuery) {
-        if (trimmedQuery.isEmpty()) emptyList()
-        else uiState.allNotes.filter {
-            it.content.contains(trimmedQuery, ignoreCase = true)
+    val matchingNotes = remember(uiState.allNotes, trimmedQuery, selectedTopic) {
+        if (trimmedQuery.isEmpty() && selectedTopic == null) {
+            emptyList()
+        } else {
+            uiState.allNotes.filter { note ->
+                val matchesText = trimmedQuery.isEmpty() ||
+                    note.content.contains(trimmedQuery, ignoreCase = true) ||
+                    note.topic.contains(trimmedQuery, ignoreCase = true)
+                val matchesTopic = selectedTopic == null ||
+                    note.topic.trim().equals(selectedTopic, ignoreCase = true)
+                matchesText && matchesTopic
+            }
         }
     }
 
@@ -110,7 +119,7 @@ fun SearchScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search folders or note content...") },
+                placeholder = { Text("Search folders, topics, or notes...") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Outlined.Search,
@@ -137,22 +146,49 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            if (uiState.availableTopics.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    uiState.availableTopics.forEach { topic ->
+                        val isSelected = selectedTopic.equals(topic, ignoreCase = true)
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                selectedTopic = if (isSelected) null else topic
+                            },
+                            label = { Text(topic) },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = BrandPurple,
+                                selectedLabelColor = Color.White,
+                                containerColor = LightSurface
+                            )
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             when {
-                trimmedQuery.isEmpty() -> {
+                trimmedQuery.isEmpty() && selectedTopic == null -> {
                     EmptyStateView(
                         icon = Icons.Outlined.Search,
                         title = "Search your notes",
-                        subtitle = "Find folders by name or search across all saved clipboard text."
+                        subtitle = "Find folders by name, filter by topic, or search across saved text."
                     )
                 }
 
                 matchingFolders.isEmpty() && matchingNotes.isEmpty() -> {
                     EmptyStateView(
                         icon = Icons.Outlined.Search,
-                        title = "No results for \"$trimmedQuery\"",
-                        subtitle = "Try a different keyword."
+                        title = "No results found",
+                        subtitle = "Try a different keyword or topic filter."
                     )
                 }
 
@@ -221,7 +257,6 @@ fun SearchScreen(
                             items(matchingNotes, key = { "note_${it.id}" }) { note ->
                                 NoteListCard(
                                     note = note,
-                                    folderName = folderNamesById[note.folderId] ?: "Unknown",
                                     onClick = { onOpenNote(note.id) }
                                 )
                             }

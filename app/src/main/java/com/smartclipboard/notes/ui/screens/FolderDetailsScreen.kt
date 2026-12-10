@@ -14,27 +14,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,11 +47,11 @@ import androidx.compose.ui.unit.dp
 import com.smartclipboard.notes.data.FolderEntity
 import com.smartclipboard.notes.data.NoteEntity
 import com.smartclipboard.notes.ui.SmartNotesUiState
-import com.smartclipboard.notes.ui.components.AddNoteDialog
 import com.smartclipboard.notes.ui.components.DeleteConfirmDialog
 import com.smartclipboard.notes.ui.components.EditNoteDialog
 import com.smartclipboard.notes.ui.components.EmptyStateView
 import com.smartclipboard.notes.ui.components.NoteListCard
+import com.smartclipboard.notes.ui.components.TopicEditorDialog
 import com.smartclipboard.notes.ui.theme.BrandPurple
 import com.smartclipboard.notes.ui.theme.BrandPurpleLight
 import com.smartclipboard.notes.ui.theme.LightBackground
@@ -78,9 +71,9 @@ fun FolderDetailsScreen(
     onFolderOpened: (Long) -> Unit,
     onSetActiveFolder: (FolderEntity) -> Unit,
     onOpenNote: (Long) -> Unit,
-    onAddNote: (Long, String) -> Unit,
+    onAddNote: (Long, String, String) -> Unit,
     onTogglePinNote: (Long) -> Unit,
-    onEditNote: (Long, String) -> Unit,
+    onEditNote: (Long, String, String) -> Unit,
     onDeleteNote: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -99,24 +92,16 @@ fun FolderDetailsScreen(
     }
     val isActive = uiState.activeFolder?.id == folderId
 
-    var query by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(FolderFilterMode.ALL) }
 
-    val filteredNotes = remember(folderNotes, query, filterMode) {
-        val trimmed = query.trim()
-        folderNotes.filter { note ->
-            val matchesSearch = trimmed.isEmpty() ||
-                note.content.contains(trimmed, ignoreCase = true)
-
-            val matchesFilter = when (filterMode) {
-                FolderFilterMode.ALL -> true
-                FolderFilterMode.PINNED -> note.isPinned
-            }
-            matchesSearch && matchesFilter
+    val filteredNotes = remember(folderNotes, filterMode) {
+        when (filterMode) {
+            FolderFilterMode.ALL -> folderNotes
+            FolderFilterMode.PINNED -> folderNotes.filter { it.isPinned }
         }
     }
 
-    var showAddNoteDialog by remember { mutableStateOf(false) }
+    var topicTarget by remember { mutableStateOf<NoteEntity?>(null) }
     var editTarget by remember { mutableStateOf<NoteEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<NoteEntity?>(null) }
 
@@ -173,27 +158,6 @@ fun FolderDetailsScreen(
                     }
                 }
             )
-        },
-        floatingActionButtonPosition = FabPosition.Center,
-        floatingActionButton = {
-            if (folder != null) {
-                ExtendedFloatingActionButton(
-                    onClick = { showAddNoteDialog = true },
-                    containerColor = BrandPurple,
-                    contentColor = Color.White,
-                    shape = RoundedCornerShape(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = null
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Add Note",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
         }
     ) { innerPadding ->
         if (folder == null) {
@@ -218,38 +182,6 @@ fun FolderDetailsScreen(
                     .padding(innerPadding)
                     .padding(horizontal = 16.dp)
             ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search in ${folder.name}...") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Search,
-                            contentDescription = null
-                        )
-                    },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Clear,
-                                    contentDescription = "Clear search"
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = LightSurface,
-                        unfocusedContainerColor = LightSurface,
-                        unfocusedBorderColor = LightBorder
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
                 // Filter Chips: All, Pinned
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -293,30 +225,29 @@ fun FolderDetailsScreen(
                     Box(modifier = Modifier.fillMaxSize()) {
                         EmptyStateView(
                             icon = Icons.Outlined.Description,
-                            title = when {
-                                query.isNotBlank() -> "No matching notes"
-                                filterMode == FolderFilterMode.PINNED -> "No pinned notes"
-                                else -> "No notes in ${folder.name}"
+                            title = if (filterMode == FolderFilterMode.PINNED) {
+                                "No pinned notes"
+                            } else {
+                                "No notes in ${folder.name}"
                             },
                             subtitle = when {
-                                query.isNotBlank() -> "Try a different search keyword."
                                 filterMode == FolderFilterMode.PINNED -> "Pin important notes from their three-dot menu."
-                                isActive -> "This folder is active. Copied text will appear here, or tap + Add Note below."
-                                else -> "Tap 'Set Active' above for clipboard capture, or tap + Add Note below."
+                                isActive -> "This folder is active. Copied text will appear here automatically."
+                                else -> "Tap 'Set Active' above to save copied notes into this folder."
                             }
                         )
                     }
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 92.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(filteredNotes, key = { it.id }) { note ->
                             NoteListCard(
                                 note = note,
-                                folderName = folder.name,
                                 onClick = { onOpenNote(note.id) },
+                                onTopicClick = { topicTarget = note },
                                 onTogglePin = { onTogglePinNote(note.id) },
                                 onEdit = { editTarget = note },
                                 onDelete = { deleteTarget = note }
@@ -328,13 +259,13 @@ fun FolderDetailsScreen(
         }
     }
 
-    if (showAddNoteDialog && folder != null) {
-        AddNoteDialog(
-            folderName = folder.name,
-            onDismiss = { showAddNoteDialog = false },
-            onSave = { content ->
-                onAddNote(folder.id, content)
-                showAddNoteDialog = false
+    topicTarget?.let { target ->
+        TopicEditorDialog(
+            initialTopic = target.topic,
+            onDismiss = { topicTarget = null },
+            onSave = { newTopic ->
+                onEditNote(target.id, target.content, newTopic)
+                topicTarget = null
             }
         )
     }
@@ -342,9 +273,11 @@ fun FolderDetailsScreen(
     editTarget?.let { target ->
         EditNoteDialog(
             initialContent = target.content,
+            initialTopic = target.topic,
+            existingTopics = uiState.availableTopics,
             onDismiss = { editTarget = null },
-            onConfirm = { newContent ->
-                onEditNote(target.id, newContent)
+            onConfirm = { newContent, newTopic ->
+                onEditNote(target.id, newContent, newTopic)
                 editTarget = null
             }
         )
