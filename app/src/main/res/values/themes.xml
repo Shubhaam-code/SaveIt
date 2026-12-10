@@ -1,3 +1,9 @@
 <resources>
     <style name="Theme.SmartClipboardNotes" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.SaveIt.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/saveit_splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.SmartClipboardNotes</item>
+    </style>
 </resources>
