@@ -3,6 +3,7 @@ package com.smartclipboard.notes.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,8 @@ import com.smartclipboard.notes.data.FolderEntity
 import com.smartclipboard.notes.ui.SmartNotesUiState
 import com.smartclipboard.notes.ui.components.FolderNameDialog
 import com.smartclipboard.notes.ui.components.FolderPickerDialog
+import com.smartclipboard.notes.ui.theme.BrandPurple
+import com.smartclipboard.notes.ui.theme.BrandPurpleBorder
 import com.smartclipboard.notes.ui.theme.LightBackground
 import com.smartclipboard.notes.ui.theme.LightBorder
 import com.smartclipboard.notes.ui.theme.LightSurface
@@ -174,7 +177,7 @@ fun SettingsScreen(
                             painter = painterResource(id = R.drawable.saveit_logo),
                             contentDescription = "SaveIt logo",
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(44.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
@@ -185,7 +188,8 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = "Capture • Organize • Learn",
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BrandPurple.copy(alpha = 0.8f)
                             )
                         }
                     }

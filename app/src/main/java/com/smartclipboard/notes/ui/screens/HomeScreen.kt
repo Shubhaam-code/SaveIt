@@ -57,6 +57,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.smartclipboard.notes.R
 import com.smartclipboard.notes.data.FolderEntity
 import com.smartclipboard.notes.ui.SmartNotesUiState
@@ -162,21 +163,10 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "My Folders (${uiState.folders.size})",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            if (uiState.folders.size > 2) {
-                                TextButton(onClick = onViewAllFolders) {
-                                    Text(
-                                        text = "View More",
-                                        color = BrandPurple,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
+                        Text(
+                            text = "My Folders (${uiState.folders.size})",
+                            style = MaterialTheme.typography.titleMedium
+                        )
                         Surface(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
@@ -368,18 +358,23 @@ private fun SaveItHeader(
                 painter = painterResource(id = R.drawable.saveit_logo),
                 contentDescription = "SaveIt logo",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(42.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
                     text = "SaveIt",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "Capture • Organize • Learn",
-                    style = MaterialTheme.typography.bodySmall
+                    fontSize = 11.5.sp,
+                    letterSpacing = 0.2.sp,
+                    color = BrandPurple.copy(alpha = 0.78f),
+                    fontWeight = FontWeight.Medium
                 )
             }
         }
