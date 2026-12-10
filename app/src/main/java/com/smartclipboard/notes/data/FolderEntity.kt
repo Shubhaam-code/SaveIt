@@ -16,5 +16,6 @@ data class FolderEntity(
     val id: Long = 0,
     val name: String,
     val nameNormalized: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val lastOpenedAt: Long = 0L
 )

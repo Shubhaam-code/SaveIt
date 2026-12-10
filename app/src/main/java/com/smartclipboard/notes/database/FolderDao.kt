@@ -24,6 +24,9 @@ interface FolderDao {
     @Query("UPDATE folders SET name = :newName, nameNormalized = :newNormalized WHERE id = :id")
     suspend fun rename(id: Long, newName: String, newNormalized: String): Int
 
+    @Query("UPDATE folders SET lastOpenedAt = :timestamp WHERE id = :id")
+    suspend fun updateLastOpened(id: Long, timestamp: Long): Int
+
     @Query("DELETE FROM folders WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 }

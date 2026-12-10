@@ -29,5 +29,13 @@ data class NoteEntity(
     val content: String,
     val contentHash: String,
     val source: String,
-    val createdAt: Long = System.currentTimeMillis()
-)
+    val createdAt: Long = System.currentTimeMillis(),
+    val isPinned: Boolean = false,
+    val tags: String = ""
+) {
+    fun tagList(): List<String> = tags
+        .split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+}

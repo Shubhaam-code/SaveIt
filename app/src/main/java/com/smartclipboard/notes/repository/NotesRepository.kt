@@ -47,16 +47,16 @@ class NotesRepository(
         if (activeId == null) null else allFolders.firstOrNull { it.id == activeId }
     }
 
-    fun observeNote(noteId: Long): Flow<NoteEntity?> = noteDao.observeById(noteId)
-
-    fun observeNotesByFolder(folderId: Long): Flow<List<NoteEntity>> = noteDao.observeByFolder(folderId)
-
     suspend fun setActiveFolder(folderId: Long?) {
         activeFolderPreferences.setActiveFolderId(folderId)
     }
 
     suspend fun setAutoCaptureEnabled(enabled: Boolean) {
         activeFolderPreferences.setAutoCaptureEnabled(enabled)
+    }
+
+    suspend fun markFolderOpened(folderId: Long) {
+        folderDao.updateLastOpened(folderId, System.currentTimeMillis())
     }
 
     suspend fun createFolder(rawName: String): FolderActionResult {
@@ -140,6 +140,43 @@ class NotesRepository(
         }
     }
 
+    /**
+     * Manually creates a note inside a specific folder, preventing duplicates within that folder.
+     */
+    suspend fun createManualNote(
+        folderId: Long,
+        rawContent: String,
+        rawTags: String = ""
+    ): NoteActionResult {
+        val trimmed = rawContent.trim()
+        if (trimmed.isEmpty()) {
+            return NoteActionResult.Error("Note content cannot be empty")
+        }
+        val folder = folderDao.getById(folderId)
+            ?: return NoteActionResult.Error("Folder not found")
+
+        val hash = ClipboardCaptureHelper.sha256(trimmed)
+        if (noteDao.getByFolderAndHash(folderId, hash) != null) {
+            return NoteActionResult.Error("An identical note already exists in \"${folder.name}\"")
+        }
+
+        val cleanTags = normalizeTags(rawTags)
+        val insertedId = noteDao.insert(
+            NoteEntity(
+                folderId = folderId,
+                content = trimmed,
+                contentHash = hash,
+                source = "Manual Note",
+                tags = cleanTags
+            )
+        )
+        return if (insertedId > 0) {
+            NoteActionResult.Success("Saved note to \"${folder.name}\"")
+        } else {
+            NoteActionResult.Error("An identical note already exists in \"${folder.name}\"")
+        }
+    }
+
     suspend fun updateNoteContent(noteId: Long, rawNewContent: String): NoteActionResult {
         val trimmed = rawNewContent.trim()
         if (trimmed.isEmpty()) {
@@ -156,6 +193,23 @@ class NotesRepository(
 
         noteDao.updateContent(noteId = noteId, newContent = trimmed, newHash = newHash)
         return NoteActionResult.Success("Note updated")
+    }
+
+    suspend fun togglePinNote(noteId: Long): NoteActionResult {
+        val note = noteDao.getById(noteId)
+            ?: return NoteActionResult.Error("Note not found")
+        val newPinned = !note.isPinned
+        noteDao.setPinned(noteId = noteId, isPinned = newPinned)
+        return NoteActionResult.Success(if (newPinned) "Note pinned" else "Note unpinned")
+    }
+
+    suspend fun updateNoteTags(noteId: Long, rawTags: String): NoteActionResult {
+        if (noteDao.getById(noteId) == null) {
+            return NoteActionResult.Error("Note not found")
+        }
+        val normalized = normalizeTags(rawTags)
+        noteDao.updateTags(noteId = noteId, tags = normalized)
+        return NoteActionResult.Success("Tags updated")
     }
 
     suspend fun moveNoteToFolder(noteId: Long, targetFolderId: Long): NoteActionResult {
@@ -185,5 +239,13 @@ class NotesRepository(
         } else {
             NoteActionResult.Error("Note not found")
         }
+    }
+
+    private fun normalizeTags(rawTags: String): String {
+        return rawTags.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .joinToString(", ")
     }
 }

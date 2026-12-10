@@ -11,7 +11,7 @@ import com.smartclipboard.notes.data.NoteEntity
 
 @Database(
     entities = [FolderEntity::class, NoteEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -24,9 +24,6 @@ abstract class AppDatabase : RoomDatabase() {
 
         /**
          * Non-destructive migration from v1 (notes only) to v2 (folders + folder-scoped notes).
-         * Existing notes are preserved and assigned to a migrated "General" folder only if
-         * pre-existing notes exist, maintaining foreign key integrity without creating an
-         * arbitrary folder for fresh/empty databases.
          */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -47,7 +44,6 @@ abstract class AppDatabase : RoomDatabase() {
                     """.trimIndent()
                 )
 
-                // Preserve any existing v1 notes by creating a "General" folder (id = 1) only when needed.
                 db.execSQL(
                     """
                     INSERT OR IGNORE INTO `folders` (`id`, `name`, `nameNormalized`, `createdAt`)
@@ -89,6 +85,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Non-destructive migration from v2 to v3:
+         * Adds lastOpenedAt to folders and isPinned + tags to notes while preserving all user data.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `folders` ADD COLUMN `lastOpenedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `isPinned` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `tags` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -96,7 +104,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "smart_clipboard_notes.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }
