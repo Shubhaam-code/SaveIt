@@ -31,11 +31,7 @@ data class NoteEntity(
     val source: String,
     val createdAt: Long = System.currentTimeMillis(),
     val isPinned: Boolean = false,
-    val tags: String = ""
-) {
-    fun tagList(): List<String> = tags
-        .split(",")
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-        .distinct()
-}
+    val tags: String = "",
+    val topic: String = "",
+    val attachmentPath: String = ""
+)

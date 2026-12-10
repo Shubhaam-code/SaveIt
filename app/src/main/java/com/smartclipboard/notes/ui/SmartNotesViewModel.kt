@@ -6,7 +6,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.smartclipboard.notes.data.ActiveFolderPreferences
 import com.smartclipboard.notes.data.FolderEntity
+import com.smartclipboard.notes.data.LocalStorageManager
 import com.smartclipboard.notes.data.NoteEntity
+import com.smartclipboard.notes.data.StorageUsageInfo
 import com.smartclipboard.notes.database.AppDatabase
 import com.smartclipboard.notes.repository.CaptureSaveResult
 import com.smartclipboard.notes.repository.FolderActionResult
@@ -26,6 +28,8 @@ data class SmartNotesUiState(
     val noteCountsByFolder: Map<Long, Int> = emptyMap(),
     val activeFolder: FolderEntity? = null,
     val allNotes: List<NoteEntity> = emptyList(),
+    val availableTopics: List<String> = emptyList(),
+    val storageUsage: StorageUsageInfo = StorageUsageInfo(),
     val autoCaptureEnabled: Boolean = true,
     val statusMessage: String? = null
 )
@@ -36,18 +40,40 @@ class SmartNotesViewModel(
 
     private val statusMessage = MutableStateFlow<String?>(null)
 
+    init {
+        // Recover from any incomplete deletions or crashes on app startup.
+        viewModelScope.launch {
+            repository.runStorageCleanup()
+        }
+    }
+
     val uiState: StateFlow<SmartNotesUiState> = combine(
         repository.folders,
         repository.activeFolder,
         repository.notes,
         repository.autoCaptureEnabled,
+        repository.storageUsage,
         statusMessage
-    ) { folders, activeFolder, allNotes, autoCapture, status ->
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val folders = values[0] as List<FolderEntity>
+        val activeFolder = values[1] as FolderEntity?
+        @Suppress("UNCHECKED_CAST")
+        val allNotes = values[2] as List<NoteEntity>
+        val autoCapture = values[3] as Boolean
+        val storage = values[4] as StorageUsageInfo
+        val status = values[5] as String?
+
         val counts = allNotes.groupingBy { it.folderId }.eachCount()
         val recent = folders.sortedWith(
             compareByDescending<FolderEntity> { it.lastOpenedAt }
                 .thenByDescending { it.createdAt }
         )
+        val topics = allNotes
+            .map { it.topic.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
         SmartNotesUiState(
             isLoading = false,
             folders = folders,
@@ -55,6 +81,8 @@ class SmartNotesViewModel(
             noteCountsByFolder = counts,
             activeFolder = activeFolder,
             allNotes = allNotes,
+            availableTopics = topics,
+            storageUsage = storage,
             autoCaptureEnabled = autoCapture,
             statusMessage = status
         )
@@ -130,31 +158,38 @@ class SmartNotesViewModel(
         }
     }
 
-    fun saveCapturedText(text: String, source: String) {
+    fun saveCapturedText(
+        text: String,
+        source: String,
+        showDuplicateMessage: Boolean = true
+    ) {
         viewModelScope.launch {
-            statusMessage.value = when (val result = repository.saveCapturedText(text, source)) {
+            when (val result = repository.saveCapturedText(text, source)) {
                 is CaptureSaveResult.Saved ->
-                    "Saved to \"${result.folderName}\""
-                is CaptureSaveResult.Duplicate ->
-                    "Already saved in \"${result.folderName}\""
+                    statusMessage.value = "Saved to \"${result.folderName}\""
+                is CaptureSaveResult.Duplicate -> {
+                    if (showDuplicateMessage) {
+                        statusMessage.value = "Already saved in \"${result.folderName}\""
+                    }
+                }
                 CaptureSaveResult.NoActiveFolder ->
-                    "No Active Folder selected. Select or create a folder first."
+                    statusMessage.value = "No Active Folder selected. Select or create a folder first."
             }
         }
     }
 
-    fun createManualNote(folderId: Long, content: String, tags: String) {
+    fun createManualNote(folderId: Long, content: String, topic: String) {
         viewModelScope.launch {
-            when (val result = repository.createManualNote(folderId, content, tags)) {
+            when (val result = repository.createManualNote(folderId, content, topic)) {
                 is NoteActionResult.Success -> statusMessage.value = result.message
                 is NoteActionResult.Error -> statusMessage.value = result.message
             }
         }
     }
 
-    fun updateNoteContent(noteId: Long, newContent: String) {
+    fun updateNote(noteId: Long, newContent: String, newTopic: String) {
         viewModelScope.launch {
-            when (val result = repository.updateNoteContent(noteId, newContent)) {
+            when (val result = repository.updateNote(noteId, newContent, newTopic)) {
                 is NoteActionResult.Success -> statusMessage.value = result.message
                 is NoteActionResult.Error -> statusMessage.value = result.message
             }
@@ -200,15 +235,31 @@ class SmartNotesViewModel(
         }
     }
 
+    fun cleanUnusedStorage() {
+        viewModelScope.launch {
+            val result = repository.runStorageCleanup()
+            val formatted = LocalStorageManager.formatBytes(result.usage.totalBytes)
+            statusMessage.value = if (result.deletedOrphanFiles > 0) {
+                "Removed ${result.deletedOrphanFiles} unused file(s) • $formatted used"
+            } else {
+                "Storage is clean • $formatted used"
+            }
+        }
+    }
+
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val db = AppDatabase.getInstance(context.applicationContext)
-            val prefs = ActiveFolderPreferences(context.applicationContext)
+            val appContext = context.applicationContext
+            val db = AppDatabase.getInstance(appContext)
+            val prefs = ActiveFolderPreferences(appContext)
+            val storageManager = LocalStorageManager(appContext)
             val repo = NotesRepository(
+                database = db,
                 folderDao = db.folderDao(),
                 noteDao = db.noteDao(),
-                activeFolderPreferences = prefs
+                activeFolderPreferences = prefs,
+                localStorageManager = storageManager
             )
             return SmartNotesViewModel(repo) as T
         }

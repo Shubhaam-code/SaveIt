@@ -1,5 +1,10 @@
 package com.smartclipboard.notes.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -98,8 +103,9 @@ fun AppNavigation(
     LaunchedEffect(uiState.statusMessage) {
         val message = uiState.statusMessage
         if (!message.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.currentSnackbarData?.dismiss()
             viewModel.clearStatusMessage()
+            snackbarHostState.showSnackbar(message)
         }
     }
 
@@ -180,7 +186,21 @@ fun AppNavigation(
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(innerPadding),
+            enterTransition = {
+                fadeIn(animationSpec = tween(180)) +
+                    slideInHorizontally(animationSpec = tween(200)) { it / 12 }
+            },
+            exitTransition = {
+                fadeOut(animationSpec = tween(150))
+            },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(180))
+            },
+            popExitTransition = {
+                fadeOut(animationSpec = tween(150)) +
+                    slideOutHorizontally(animationSpec = tween(200)) { it / 12 }
+            }
         ) {
             composable(Routes.HOME) {
                 HomeScreen(
@@ -242,7 +262,8 @@ fun AppNavigation(
                     onToggleAutoCapture = viewModel::setAutoCaptureEnabled,
                     onSetActiveFolder = viewModel::setActiveFolder,
                     onCreateFolder = viewModel::createFolder,
-                    onManualReadClipboard = onManualReadClipboard
+                    onManualReadClipboard = onManualReadClipboard,
+                    onCleanStorage = viewModel::cleanUnusedStorage
                 )
             }
 
@@ -262,9 +283,9 @@ fun AppNavigation(
                             launchSingleTop = true
                         }
                     },
-                    onAddNote = { fId, content -> viewModel.createManualNote(fId, content, "") },
+                    onAddNote = viewModel::createManualNote,
                     onTogglePinNote = viewModel::togglePinNote,
-                    onEditNote = viewModel::updateNoteContent,
+                    onEditNote = viewModel::updateNote,
                     onDeleteNote = { noteId -> viewModel.deleteNote(noteId) }
                 )
             }
@@ -278,12 +299,8 @@ fun AppNavigation(
                     noteId = noteId,
                     uiState = uiState,
                     onBack = { navController.popBackStack() },
-                    onCopyMessage = viewModel::setStatusMessage,
                     onTogglePin = viewModel::togglePinNote,
-                    onEditNote = viewModel::updateNoteContent,
-                    onDeleteNote = { id, onDeleted ->
-                        viewModel.deleteNote(id, onDeleted)
-                    }
+                    onEditNote = viewModel::updateNote
                 )
             }
         }

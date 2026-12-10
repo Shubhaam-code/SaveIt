@@ -1,14 +1,23 @@
 package com.smartclipboard.notes.repository
 
+import androidx.room.withTransaction
 import com.smartclipboard.notes.data.ActiveFolderPreferences
 import com.smartclipboard.notes.data.ClipboardCaptureHelper
 import com.smartclipboard.notes.data.FolderEntity
+import com.smartclipboard.notes.data.LocalStorageManager
 import com.smartclipboard.notes.data.NoteEntity
+import com.smartclipboard.notes.data.StorageUsageInfo
+import com.smartclipboard.notes.database.AppDatabase
 import com.smartclipboard.notes.database.FolderDao
 import com.smartclipboard.notes.database.NoteDao
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 sealed interface FolderActionResult {
     data class Success(val message: String, val folderId: Long? = null) : FolderActionResult
@@ -26,13 +35,21 @@ sealed interface CaptureSaveResult {
     data object NoActiveFolder : CaptureSaveResult
 }
 
+data class StorageCleanupResult(
+    val deletedOrphanFiles: Int,
+    val usage: StorageUsageInfo
+)
+
 /**
- * Single source of truth for folders, active folder selection, capture settings, and notes CRUD.
+ * Single source of truth for folders, active folder selection, capture settings,
+ * notes CRUD, and synchronized Room + local file storage cleanup.
  */
 class NotesRepository(
+    private val database: AppDatabase,
     private val folderDao: FolderDao,
     private val noteDao: NoteDao,
-    private val activeFolderPreferences: ActiveFolderPreferences
+    private val activeFolderPreferences: ActiveFolderPreferences,
+    private val localStorageManager: LocalStorageManager
 ) {
     val folders: Flow<List<FolderEntity>> = folderDao.observeAll()
 
@@ -47,6 +64,9 @@ class NotesRepository(
         if (activeId == null) null else allFolders.firstOrNull { it.id == activeId }
     }
 
+    private val _storageUsage = MutableStateFlow(StorageUsageInfo())
+    val storageUsage: StateFlow<StorageUsageInfo> = _storageUsage.asStateFlow()
+
     suspend fun setActiveFolder(folderId: Long?) {
         activeFolderPreferences.setActiveFolderId(folderId)
     }
@@ -56,7 +76,9 @@ class NotesRepository(
     }
 
     suspend fun markFolderOpened(folderId: Long) {
-        folderDao.updateLastOpened(folderId, System.currentTimeMillis())
+        if (folderId > 0L) {
+            folderDao.updateLastOpened(folderId, System.currentTimeMillis())
+        }
     }
 
     suspend fun createFolder(rawName: String): FolderActionResult {
@@ -74,6 +96,7 @@ class NotesRepository(
                 nameNormalized = normalized
             )
         )
+        refreshStorageUsage()
         return FolderActionResult.Success("Created folder \"$name\"", folderId = newId)
     }
 
@@ -91,13 +114,34 @@ class NotesRepository(
         return FolderActionResult.Success("Renamed folder to \"$newName\"")
     }
 
+    /**
+     * Atomically deletes a folder and all its notes inside a Room transaction,
+     * then deletes all unreferenced local attachment files and updates storage usage.
+     */
     suspend fun deleteFolder(folderId: Long): FolderActionResult {
-        // Delete folder's notes first to satisfy ForeignKey.RESTRICT without leaving orphaned notes.
-        noteDao.deleteByFolder(folderId)
-        folderDao.deleteById(folderId)
+        val candidateAttachments = noteDao.getAttachmentPathsByFolder(folderId)
+
+        database.withTransaction {
+            noteDao.deleteByFolder(folderId)
+            folderDao.deleteById(folderId)
+        }
+
         if (activeFolderPreferences.activeFolderId.first() == folderId) {
             activeFolderPreferences.setActiveFolderId(null)
         }
+
+        withContext(Dispatchers.IO) {
+            val remainingRefs = noteDao.getAllAttachmentPaths().toSet()
+            for (path in candidateAttachments) {
+                if (path !in remainingRefs) {
+                    localStorageManager.deleteAttachmentFile(path)
+                }
+            }
+            localStorageManager.cleanupOrphanedFiles(remainingRefs)
+            checkpointDatabaseWal()
+            _storageUsage.value = localStorageManager.calculateStorageUsage()
+        }
+
         return FolderActionResult.Success("Folder deleted")
     }
 
@@ -130,6 +174,7 @@ class NotesRepository(
             )
         )
         return if (insertedId > 0) {
+            refreshStorageUsage()
             CaptureSaveResult.Saved(folderName = folder.name, source = source)
         } else {
             CaptureSaveResult.Duplicate(folderName = folder.name, source = source)
@@ -137,12 +182,13 @@ class NotesRepository(
     }
 
     /**
-     * Manually creates a note inside a specific folder, preventing duplicates within that folder.
+     * Manually creates a note inside a specific folder with an optional custom topic,
+     * preventing duplicate note content within that folder.
      */
     suspend fun createManualNote(
         folderId: Long,
         rawContent: String,
-        rawTags: String = ""
+        rawTopic: String = ""
     ): NoteActionResult {
         val trimmed = rawContent.trim()
         if (trimmed.isEmpty()) {
@@ -156,24 +202,28 @@ class NotesRepository(
             return NoteActionResult.Error("An identical note already exists in \"${folder.name}\"")
         }
 
-        val cleanTags = normalizeTags(rawTags)
         val insertedId = noteDao.insert(
             NoteEntity(
                 folderId = folderId,
                 content = trimmed,
                 contentHash = hash,
                 source = "Manual Note",
-                tags = cleanTags
+                topic = rawTopic.trim()
             )
         )
         return if (insertedId > 0) {
+            refreshStorageUsage()
             NoteActionResult.Success("Saved note to \"${folder.name}\"")
         } else {
             NoteActionResult.Error("An identical note already exists in \"${folder.name}\"")
         }
     }
 
-    suspend fun updateNoteContent(noteId: Long, rawNewContent: String): NoteActionResult {
+    suspend fun updateNote(
+        noteId: Long,
+        rawNewContent: String,
+        rawNewTopic: String
+    ): NoteActionResult {
         val trimmed = rawNewContent.trim()
         if (trimmed.isEmpty()) {
             return NoteActionResult.Error("Note content cannot be empty")
@@ -187,7 +237,13 @@ class NotesRepository(
             return NoteActionResult.Error("An identical note already exists in this folder")
         }
 
-        noteDao.updateContent(noteId = noteId, newContent = trimmed, newHash = newHash)
+        noteDao.updateNote(
+            noteId = noteId,
+            newContent = trimmed,
+            newHash = newHash,
+            newTopic = rawNewTopic.trim()
+        )
+        refreshStorageUsage()
         return NoteActionResult.Success("Note updated")
     }
 
@@ -228,12 +284,53 @@ class NotesRepository(
         return NoteActionResult.Success("Moved note to \"${targetFolder.name}\"")
     }
 
+    /**
+     * Atomically deletes a note from Room and removes its associated local file
+     * if no other note references that file.
+     */
     suspend fun deleteNote(noteId: Long): NoteActionResult {
-        val deleted = noteDao.deleteById(noteId)
-        return if (deleted > 0) {
-            NoteActionResult.Success("Note deleted")
-        } else {
-            NoteActionResult.Error("Note not found")
+        val existing = noteDao.getById(noteId)
+            ?: return NoteActionResult.Error("Note not found")
+
+        val deleted = database.withTransaction {
+            noteDao.deleteById(noteId)
+        }
+
+        if (deleted > 0) {
+            withContext(Dispatchers.IO) {
+                val path = existing.attachmentPath
+                if (path.isNotBlank() && noteDao.countOtherNotesUsingAttachment(path, noteId) == 0) {
+                    localStorageManager.deleteAttachmentFile(path)
+                }
+                checkpointDatabaseWal()
+                _storageUsage.value = localStorageManager.calculateStorageUsage()
+            }
+            return NoteActionResult.Success("Note deleted")
+        }
+        return NoteActionResult.Error("Note not found")
+    }
+
+    /**
+     * Identifies and deletes orphaned local files not referenced by any Room note record,
+     * checkpoints the SQLite WAL, and updates live storage usage.
+     */
+    suspend fun runStorageCleanup(): StorageCleanupResult = withContext(Dispatchers.IO) {
+        val referenced = noteDao.getAllAttachmentPaths().toSet()
+        val deletedOrphans = localStorageManager.cleanupOrphanedFiles(referenced)
+        checkpointDatabaseWal()
+        val usage = localStorageManager.calculateStorageUsage()
+        _storageUsage.value = usage
+        StorageCleanupResult(deletedOrphanFiles = deletedOrphans, usage = usage)
+    }
+
+    suspend fun refreshStorageUsage() = withContext(Dispatchers.IO) {
+        _storageUsage.value = localStorageManager.calculateStorageUsage()
+    }
+
+    private fun checkpointDatabaseWal() {
+        runCatching {
+            val cursor = database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)")
+            cursor.close()
         }
     }
 

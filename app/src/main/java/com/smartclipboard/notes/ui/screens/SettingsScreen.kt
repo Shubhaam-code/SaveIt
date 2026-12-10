@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.smartclipboard.notes.R
 import com.smartclipboard.notes.data.FolderEntity
+import com.smartclipboard.notes.data.LocalStorageManager
 import com.smartclipboard.notes.ui.SmartNotesUiState
 import com.smartclipboard.notes.ui.components.FolderNameDialog
 import com.smartclipboard.notes.ui.components.FolderPickerDialog
@@ -58,6 +59,7 @@ fun SettingsScreen(
     onSetActiveFolder: (FolderEntity) -> Unit,
     onCreateFolder: (String, Boolean) -> Unit,
     onManualReadClipboard: () -> Unit,
+    onCleanStorage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showFolderPicker by remember { mutableStateOf(false) }
@@ -216,6 +218,22 @@ fun SettingsScreen(
                         label = "Saved Data",
                         value = "${uiState.folders.size} folders • ${uiState.allNotes.size} notes"
                     )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = LightBorder
+                    )
+                    InfoRow(
+                        label = "Local Storage Used",
+                        value = LocalStorageManager.formatBytes(uiState.storageUsage.totalBytes)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = onCleanStorage,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Clean Up Unused Storage")
+                    }
                 }
             }
         }

@@ -24,11 +24,20 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :noteId LIMIT 1")
     suspend fun getById(noteId: Long): NoteEntity?
 
+    @Query("SELECT attachmentPath FROM notes WHERE folderId = :folderId AND attachmentPath != ''")
+    suspend fun getAttachmentPathsByFolder(folderId: Long): List<String>
+
+    @Query("SELECT attachmentPath FROM notes WHERE attachmentPath != ''")
+    suspend fun getAllAttachmentPaths(): List<String>
+
+    @Query("SELECT COUNT(*) FROM notes WHERE attachmentPath = :path AND id != :excludeNoteId")
+    suspend fun countOtherNotesUsingAttachment(path: String, excludeNoteId: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(note: NoteEntity): Long
 
-    @Query("UPDATE notes SET content = :newContent, contentHash = :newHash WHERE id = :noteId")
-    suspend fun updateContent(noteId: Long, newContent: String, newHash: String): Int
+    @Query("UPDATE notes SET content = :newContent, contentHash = :newHash, topic = :newTopic WHERE id = :noteId")
+    suspend fun updateNote(noteId: Long, newContent: String, newHash: String, newTopic: String): Int
 
     @Query("UPDATE notes SET isPinned = :isPinned WHERE id = :noteId")
     suspend fun setPinned(noteId: Long, isPinned: Boolean): Int
