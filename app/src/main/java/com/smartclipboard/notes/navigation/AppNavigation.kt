@@ -1,0 +1,214 @@
+package com.smartclipboard.notes.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.smartclipboard.notes.ui.SmartNotesUiState
+import com.smartclipboard.notes.ui.SmartNotesViewModel
+import com.smartclipboard.notes.ui.screens.FolderDetailsScreen
+import com.smartclipboard.notes.ui.screens.HomeScreen
+import com.smartclipboard.notes.ui.screens.NoteDetailsScreen
+import com.smartclipboard.notes.ui.screens.SearchScreen
+import com.smartclipboard.notes.ui.screens.SettingsScreen
+import com.smartclipboard.notes.ui.theme.LightSurface
+
+object Routes {
+    const val HOME = "home"
+    const val SEARCH = "search"
+    const val SETTINGS = "settings"
+    const val FOLDER_DETAILS = "folder/{folderId}"
+    const val NOTE_DETAILS = "note/{noteId}"
+
+    fun folderDetails(folderId: Long) = "folder/$folderId"
+    fun noteDetails(noteId: Long) = "note/$noteId"
+}
+
+private data class BottomNavTab(
+    val route: String,
+    val label: String,
+    val icon: ImageVector
+)
+
+private val bottomNavTabs = listOf(
+    BottomNavTab(Routes.HOME, "Home", Icons.Outlined.Home),
+    BottomNavTab(Routes.SEARCH, "Search", Icons.Outlined.Search),
+    BottomNavTab(Routes.SETTINGS, "Settings", Icons.Outlined.Settings)
+)
+
+@Composable
+fun AppNavigation(
+    uiState: SmartNotesUiState,
+    viewModel: SmartNotesViewModel,
+    onManualReadClipboard: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val showBottomBar = currentDestination?.route in setOf(
+        Routes.HOME,
+        Routes.SEARCH,
+        Routes.SETTINGS
+    )
+
+    LaunchedEffect(uiState.statusMessage) {
+        val message = uiState.statusMessage
+        if (!message.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearStatusMessage()
+        }
+    }
+
+    fun navigateToTopLevel(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    Scaffold(
+        modifier = modifier,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar(containerColor = LightSurface) {
+                    bottomNavTabs.forEach { tab ->
+                        val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { navigateToTopLevel(tab.route) },
+                            icon = {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.label
+                                )
+                            },
+                            label = { Text(tab.label) }
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Routes.HOME,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable(Routes.HOME) {
+                HomeScreen(
+                    uiState = uiState,
+                    onOpenSearch = { navigateToTopLevel(Routes.SEARCH) },
+                    onOpenSettings = { navigateToTopLevel(Routes.SETTINGS) },
+                    onOpenFolder = { folderId ->
+                        navController.navigate(Routes.folderDetails(folderId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenNote = { noteId ->
+                        navController.navigate(Routes.noteDetails(noteId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onSetActiveFolder = viewModel::setActiveFolder,
+                    onCreateFolder = viewModel::createFolder,
+                    onRenameFolder = viewModel::renameFolder,
+                    onDeleteFolder = viewModel::deleteFolder
+                )
+            }
+
+            composable(Routes.SEARCH) {
+                SearchScreen(
+                    uiState = uiState,
+                    onOpenFolder = { folderId ->
+                        navController.navigate(Routes.folderDetails(folderId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenNote = { noteId ->
+                        navController.navigate(Routes.noteDetails(noteId)) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            composable(Routes.SETTINGS) {
+                SettingsScreen(
+                    uiState = uiState,
+                    onToggleAutoCapture = viewModel::setAutoCaptureEnabled,
+                    onSetActiveFolder = viewModel::setActiveFolder,
+                    onCreateFolder = viewModel::createFolder,
+                    onManualReadClipboard = onManualReadClipboard
+                )
+            }
+
+            composable(
+                route = Routes.FOLDER_DETAILS,
+                arguments = listOf(navArgument("folderId") { type = NavType.LongType })
+            ) { backStackEntry ->
+                val folderId = backStackEntry.arguments?.getLong("folderId") ?: -1L
+                FolderDetailsScreen(
+                    folderId = folderId,
+                    uiState = uiState,
+                    onBack = { navController.popBackStack() },
+                    onSetActiveFolder = viewModel::setActiveFolder,
+                    onOpenNote = { noteId ->
+                        navController.navigate(Routes.noteDetails(noteId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onEditNote = viewModel::updateNoteContent,
+                    onMoveNote = viewModel::moveNoteToFolder,
+                    onDeleteNote = { noteId -> viewModel.deleteNote(noteId) }
+                )
+            }
+
+            composable(
+                route = Routes.NOTE_DETAILS,
+                arguments = listOf(navArgument("noteId") { type = NavType.LongType })
+            ) { backStackEntry ->
+                val noteId = backStackEntry.arguments?.getLong("noteId") ?: -1L
+                NoteDetailsScreen(
+                    noteId = noteId,
+                    uiState = uiState,
+                    onBack = { navController.popBackStack() },
+                    onCopyMessage = viewModel::setStatusMessage,
+                    onEditNote = viewModel::updateNoteContent,
+                    onMoveNote = viewModel::moveNoteToFolder,
+                    onDeleteNote = { id, onDeleted ->
+                        viewModel.deleteNote(id, onDeleted)
+                    }
+                )
+            }
+        }
+    }
+}
