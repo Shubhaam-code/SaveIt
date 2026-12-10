@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Search
@@ -53,6 +55,7 @@ import com.smartclipboard.notes.ui.theme.LightSurface
 @Composable
 fun SearchScreen(
     uiState: SmartNotesUiState,
+    onBack: () -> Unit,
     onOpenFolder: (Long) -> Unit,
     onOpenNote: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -72,17 +75,26 @@ fun SearchScreen(
     val matchingNotes = remember(uiState.allNotes, trimmedQuery) {
         if (trimmedQuery.isEmpty()) emptyList()
         else uiState.allNotes.filter {
-            it.content.contains(trimmedQuery, ignoreCase = true) ||
-                it.tags.contains(trimmedQuery, ignoreCase = true)
+            it.content.contains(trimmedQuery, ignoreCase = true)
         }
     }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = LightBackground,
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = { Text("Search", fontWeight = FontWeight.Bold) },
+                windowInsets = WindowInsets(0),
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back"
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = LightBackground
                 )
@@ -98,7 +110,7 @@ fun SearchScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search folders, notes, or tags...") },
+                placeholder = { Text("Search folders or note content...") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Outlined.Search,
@@ -132,7 +144,7 @@ fun SearchScreen(
                     EmptyStateView(
                         icon = Icons.Outlined.Search,
                         title = "Search your notes",
-                        subtitle = "Find folders by name or search across all saved clipboard text and tags."
+                        subtitle = "Find folders by name or search across all saved clipboard text."
                     )
                 }
 

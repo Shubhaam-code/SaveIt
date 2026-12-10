@@ -6,10 +6,9 @@ import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,13 +20,11 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -53,17 +50,14 @@ import com.smartclipboard.notes.ui.SmartNotesUiState
 import com.smartclipboard.notes.ui.components.DeleteConfirmDialog
 import com.smartclipboard.notes.ui.components.EditNoteDialog
 import com.smartclipboard.notes.ui.components.EmptyStateView
-import com.smartclipboard.notes.ui.components.FolderPickerDialog
-import com.smartclipboard.notes.ui.components.ManageTagsDialog
 import com.smartclipboard.notes.ui.components.formatNoteDate
 import com.smartclipboard.notes.ui.theme.BrandPurpleLight
 import com.smartclipboard.notes.ui.theme.LightBackground
 import com.smartclipboard.notes.ui.theme.LightBorder
 import com.smartclipboard.notes.ui.theme.LightSurface
-import com.smartclipboard.notes.ui.theme.LightSurfaceVariant
 import com.smartclipboard.notes.ui.theme.PinGold
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoteDetailsScreen(
     noteId: Long,
@@ -72,8 +66,6 @@ fun NoteDetailsScreen(
     onCopyMessage: (String) -> Unit,
     onTogglePin: (Long) -> Unit,
     onEditNote: (Long, String) -> Unit,
-    onUpdateTags: (Long, String) -> Unit,
-    onMoveNote: (Long, Long) -> Unit,
     onDeleteNote: (Long, () -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -84,21 +76,18 @@ fun NoteDetailsScreen(
     val folderName = remember(uiState.folders, note?.folderId) {
         uiState.folders.firstOrNull { it.id == note?.folderId }?.name ?: "Unknown"
     }
-    val tags = remember(note?.tags) {
-        note?.tagList() ?: emptyList()
-    }
 
     var showEditDialog by remember { mutableStateOf(false) }
-    var showTagsDialog by remember { mutableStateOf(false) }
-    var showMoveDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = LightBackground,
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = { Text("Note Details") },
+                windowInsets = WindowInsets(0),
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = LightBackground
                 ),
@@ -132,7 +121,7 @@ fun NoteDetailsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         NoteActionButton(
@@ -148,16 +137,6 @@ fun NoteDetailsScreen(
                             icon = Icons.Outlined.Edit,
                             label = "Edit",
                             onClick = { showEditDialog = true }
-                        )
-                        NoteActionButton(
-                            icon = Icons.Outlined.Label,
-                            label = "Tags",
-                            onClick = { showTagsDialog = true }
-                        )
-                        NoteActionButton(
-                            icon = Icons.AutoMirrored.Outlined.DriveFileMove,
-                            label = "Move",
-                            onClick = { showMoveDialog = true }
                         )
                         NoteActionButton(
                             icon = Icons.Outlined.Delete,
@@ -231,28 +210,6 @@ fun NoteDetailsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        if (tags.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                tags.forEach { tag ->
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = LightSurfaceVariant
-                                    ) {
-                                        Text(
-                                            text = "#$tag",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 12.dp),
                             color = LightBorder
@@ -278,31 +235,6 @@ fun NoteDetailsScreen(
             onConfirm = { newContent ->
                 onEditNote(note.id, newContent)
                 showEditDialog = false
-            }
-        )
-    }
-
-    if (showTagsDialog && note != null) {
-        ManageTagsDialog(
-            initialTags = note.tags,
-            onDismiss = { showTagsDialog = false },
-            onSave = { newTags ->
-                onUpdateTags(note.id, newTags)
-                showTagsDialog = false
-            }
-        )
-    }
-
-    if (showMoveDialog && note != null) {
-        FolderPickerDialog(
-            title = "Move Note to Folder",
-            folders = uiState.folders,
-            selectedFolderId = null,
-            excludeFolderId = note.folderId,
-            onDismiss = { showMoveDialog = false },
-            onSelectFolder = { destination ->
-                onMoveNote(note.id, destination.id)
-                showMoveDialog = false
             }
         )
     }

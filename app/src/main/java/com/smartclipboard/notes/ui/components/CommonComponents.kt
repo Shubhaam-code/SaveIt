@@ -5,8 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,14 +14,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
@@ -63,7 +59,6 @@ fun formatNoteDate(timestamp: Long): String = remember(timestamp) {
     DateFormatUtils.formatNoteTimestamp(timestamp)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NoteListCard(
     note: NoteEntity,
@@ -72,13 +67,10 @@ fun NoteListCard(
     modifier: Modifier = Modifier,
     onTogglePin: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
-    onMove: (() -> Unit)? = null,
-    onManageTags: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val showMenu = onTogglePin != null || onEdit != null || onMove != null || onManageTags != null || onDelete != null
-    val tags = remember(note.tags) { note.tagList() }
+    val showMenu = onTogglePin != null || onEdit != null || onDelete != null
 
     Surface(
         modifier = modifier
@@ -185,38 +177,6 @@ fun NoteListCard(
                                         }
                                     )
                                 }
-                                if (onMove != null) {
-                                    DropdownMenuItem(
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Outlined.DriveFileMove,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        text = { Text("Move Note") },
-                                        onClick = {
-                                            menuExpanded = false
-                                            onMove()
-                                        }
-                                    )
-                                }
-                                if (onManageTags != null) {
-                                    DropdownMenuItem(
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Label,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        text = { Text("Manage Tags") },
-                                        onClick = {
-                                            menuExpanded = false
-                                            onManageTags()
-                                        }
-                                    )
-                                }
                                 if (onDelete != null) {
                                     DropdownMenuItem(
                                         leadingIcon = {
@@ -272,28 +232,6 @@ fun NoteListCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-            }
-
-            if (tags.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    tags.forEach { tag ->
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = LightSurfaceVariant
-                        ) {
-                            Text(
-                                text = "#$tag",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                }
             }
         }
     }
@@ -398,75 +336,29 @@ fun FolderNameDialog(
 fun AddNoteDialog(
     folderName: String,
     onDismiss: () -> Unit,
-    onSave: (content: String, tags: String) -> Unit
+    onSave: (content: String) -> Unit
 ) {
     var content by remember { mutableStateOf("") }
-    var tags by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = LightSurface,
         title = { Text("Add Note to $folderName") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    label = { Text("Note content") },
-                    minLines = 4,
-                    maxLines = 8,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = tags,
-                    onValueChange = { tags = it },
-                    label = { Text("Tags (optional, comma-separated)") },
-                    placeholder = { Text("e.g. kotlin, compose") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(content, tags) },
-                enabled = content.isNotBlank()
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-fun ManageTagsDialog(
-    initialTags: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit
-) {
-    var tags by remember(initialTags) { mutableStateOf(initialTags) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = LightSurface,
-        title = { Text("Manage Tags") },
-        text = {
             OutlinedTextField(
-                value = tags,
-                onValueChange = { tags = it },
-                label = { Text("Tags (comma-separated)") },
-                placeholder = { Text("e.g. ai, code, research") },
-                singleLine = true,
+                value = content,
+                onValueChange = { content = it },
+                label = { Text("Note content") },
+                minLines = 4,
+                maxLines = 8,
                 modifier = Modifier.fillMaxWidth()
             )
         },
         confirmButton = {
-            TextButton(onClick = { onSave(tags) }) {
+            TextButton(
+                onClick = { onSave(content) },
+                enabled = content.isNotBlank()
+            ) {
                 Text("Save")
             }
         },

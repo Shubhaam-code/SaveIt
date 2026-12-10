@@ -2,13 +2,13 @@ package com.smartclipboard.notes.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,14 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,7 +46,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -61,8 +58,6 @@ import com.smartclipboard.notes.ui.components.AddNoteDialog
 import com.smartclipboard.notes.ui.components.DeleteConfirmDialog
 import com.smartclipboard.notes.ui.components.EditNoteDialog
 import com.smartclipboard.notes.ui.components.EmptyStateView
-import com.smartclipboard.notes.ui.components.FolderPickerDialog
-import com.smartclipboard.notes.ui.components.ManageTagsDialog
 import com.smartclipboard.notes.ui.components.NoteListCard
 import com.smartclipboard.notes.ui.theme.BrandPurple
 import com.smartclipboard.notes.ui.theme.BrandPurpleLight
@@ -71,7 +66,7 @@ import com.smartclipboard.notes.ui.theme.LightBorder
 import com.smartclipboard.notes.ui.theme.LightSurface
 
 private enum class FolderFilterMode {
-    ALL, PINNED, TAGS
+    ALL, PINNED
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,11 +78,9 @@ fun FolderDetailsScreen(
     onFolderOpened: (Long) -> Unit,
     onSetActiveFolder: (FolderEntity) -> Unit,
     onOpenNote: (Long) -> Unit,
-    onAddNote: (Long, String, String) -> Unit,
+    onAddNote: (Long, String) -> Unit,
     onTogglePinNote: (Long) -> Unit,
     onEditNote: (Long, String) -> Unit,
-    onUpdateNoteTags: (Long, String) -> Unit,
-    onMoveNote: (Long, Long) -> Unit,
     onDeleteNote: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -104,35 +97,20 @@ fun FolderDetailsScreen(
     val pinnedCount = remember(folderNotes) {
         folderNotes.count { it.isPinned }
     }
-    val availableTags = remember(folderNotes) {
-        folderNotes.flatMap { it.tagList() }
-            .distinctBy { it.lowercase() }
-            .sorted()
-    }
     val isActive = uiState.activeFolder?.id == folderId
 
     var query by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(FolderFilterMode.ALL) }
-    var selectedTag by remember { mutableStateOf<String?>(null) }
 
-    val filteredNotes = remember(folderNotes, query, filterMode, selectedTag) {
+    val filteredNotes = remember(folderNotes, query, filterMode) {
         val trimmed = query.trim()
         folderNotes.filter { note ->
             val matchesSearch = trimmed.isEmpty() ||
-                note.content.contains(trimmed, ignoreCase = true) ||
-                note.tags.contains(trimmed, ignoreCase = true)
+                note.content.contains(trimmed, ignoreCase = true)
 
             val matchesFilter = when (filterMode) {
                 FolderFilterMode.ALL -> true
                 FolderFilterMode.PINNED -> note.isPinned
-                FolderFilterMode.TAGS -> {
-                    val noteTags = note.tagList()
-                    if (selectedTag == null) {
-                        noteTags.isNotEmpty()
-                    } else {
-                        noteTags.any { it.equals(selectedTag, ignoreCase = true) }
-                    }
-                }
             }
             matchesSearch && matchesFilter
         }
@@ -140,13 +118,12 @@ fun FolderDetailsScreen(
 
     var showAddNoteDialog by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<NoteEntity?>(null) }
-    var tagsTarget by remember { mutableStateOf<NoteEntity?>(null) }
-    var moveTarget by remember { mutableStateOf<NoteEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<NoteEntity?>(null) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = LightBackground,
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = {
@@ -163,6 +140,7 @@ fun FolderDetailsScreen(
                         )
                     }
                 },
+                windowInsets = WindowInsets(0),
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = LightBackground
                 ),
@@ -272,19 +250,14 @@ fun FolderDetailsScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Filter Chips: All, Pinned, Tags
+                // Filter Chips: All, Pinned
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
                         selected = filterMode == FolderFilterMode.ALL,
-                        onClick = {
-                            filterMode = FolderFilterMode.ALL
-                            selectedTag = null
-                        },
+                        onClick = { filterMode = FolderFilterMode.ALL },
                         label = { Text("All (${folderNotes.size})") },
                         shape = RoundedCornerShape(20.dp),
                         colors = FilterChipDefaults.filterChipColors(
@@ -295,10 +268,7 @@ fun FolderDetailsScreen(
                     )
                     FilterChip(
                         selected = filterMode == FolderFilterMode.PINNED,
-                        onClick = {
-                            filterMode = FolderFilterMode.PINNED
-                            selectedTag = null
-                        },
+                        onClick = { filterMode = FolderFilterMode.PINNED },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.PushPin,
@@ -315,55 +285,6 @@ fun FolderDetailsScreen(
                             containerColor = LightSurface
                         )
                     )
-                    FilterChip(
-                        selected = filterMode == FolderFilterMode.TAGS,
-                        onClick = { filterMode = FolderFilterMode.TAGS },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Label,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                if (availableTags.isEmpty()) "Tags" else "Tags (${availableTags.size})"
-                            )
-                        },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BrandPurple,
-                            selectedLabelColor = Color.White,
-                            selectedLeadingIconColor = Color.White,
-                            containerColor = LightSurface
-                        )
-                    )
-                }
-
-                // Dynamic Tag Sub-filter Row when Tags filter is active
-                if (filterMode == FolderFilterMode.TAGS && availableTags.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(
-                            selected = selectedTag == null,
-                            onClick = { selectedTag = null },
-                            label = { Text("Any Tag") },
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        availableTags.forEach { tag ->
-                            FilterChip(
-                                selected = selectedTag.equals(tag, ignoreCase = true),
-                                onClick = { selectedTag = tag },
-                                label = { Text("#$tag") },
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                        }
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -375,13 +296,11 @@ fun FolderDetailsScreen(
                             title = when {
                                 query.isNotBlank() -> "No matching notes"
                                 filterMode == FolderFilterMode.PINNED -> "No pinned notes"
-                                filterMode == FolderFilterMode.TAGS -> "No tagged notes"
                                 else -> "No notes in ${folder.name}"
                             },
                             subtitle = when {
                                 query.isNotBlank() -> "Try a different search keyword."
                                 filterMode == FolderFilterMode.PINNED -> "Pin important notes from their three-dot menu."
-                                filterMode == FolderFilterMode.TAGS -> "Add tags when creating a note or via Manage Tags."
                                 isActive -> "This folder is active. Copied text will appear here, or tap + Add Note below."
                                 else -> "Tap 'Set Active' above for clipboard capture, or tap + Add Note below."
                             }
@@ -400,8 +319,6 @@ fun FolderDetailsScreen(
                                 onClick = { onOpenNote(note.id) },
                                 onTogglePin = { onTogglePinNote(note.id) },
                                 onEdit = { editTarget = note },
-                                onMove = { moveTarget = note },
-                                onManageTags = { tagsTarget = note },
                                 onDelete = { deleteTarget = note }
                             )
                         }
@@ -415,8 +332,8 @@ fun FolderDetailsScreen(
         AddNoteDialog(
             folderName = folder.name,
             onDismiss = { showAddNoteDialog = false },
-            onSave = { content, tags ->
-                onAddNote(folder.id, content, tags)
+            onSave = { content ->
+                onAddNote(folder.id, content)
                 showAddNoteDialog = false
             }
         )
@@ -429,31 +346,6 @@ fun FolderDetailsScreen(
             onConfirm = { newContent ->
                 onEditNote(target.id, newContent)
                 editTarget = null
-            }
-        )
-    }
-
-    tagsTarget?.let { target ->
-        ManageTagsDialog(
-            initialTags = target.tags,
-            onDismiss = { tagsTarget = null },
-            onSave = { newTags ->
-                onUpdateNoteTags(target.id, newTags)
-                tagsTarget = null
-            }
-        )
-    }
-
-    moveTarget?.let { target ->
-        FolderPickerDialog(
-            title = "Move Note to Folder",
-            folders = uiState.folders,
-            selectedFolderId = null,
-            excludeFolderId = target.folderId,
-            onDismiss = { moveTarget = null },
-            onSelectFolder = { destination ->
-                onMoveNote(target.id, destination.id)
-                moveTarget = null
             }
         )
     }
