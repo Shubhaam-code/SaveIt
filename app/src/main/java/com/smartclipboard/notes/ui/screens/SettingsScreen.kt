@@ -165,6 +165,14 @@ fun SettingsScreen(
                         color = LightBorder
                     )
                     InfoRow(label = "Storage", value = "Local Room Database (No Internet)")
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = LightBorder
+                    )
+                    InfoRow(
+                        label = "Saved Data",
+                        value = "${uiState.folders.size} folders • ${uiState.allNotes.size} notes"
+                    )
                 }
             }
         }
