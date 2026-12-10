@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Button
@@ -128,10 +127,9 @@ fun HomeScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Header: SaveIt logo + tagline + Search & Settings buttons
+                // Header: SaveIt logo + tagline + Settings button
                 item {
                     SaveItHeader(
-                        onOpenSearch = onOpenSearch,
                         onOpenSettings = onOpenSettings
                     )
                 }
@@ -345,7 +343,6 @@ fun HomeScreen(
 
 @Composable
 private fun SaveItHeader(
-    onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     Row(
@@ -379,32 +376,17 @@ private fun SaveItHeader(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(
-                modifier = Modifier.size(38.dp),
-                shape = CircleShape,
-                color = LightSurfaceVariant
-            ) {
-                IconButton(onClick = onOpenSearch) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = "Search",
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-            Surface(
-                modifier = Modifier.size(38.dp),
-                shape = CircleShape,
-                color = LightSurfaceVariant
-            ) {
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        imageVector = Icons.Outlined.Settings,
-                        contentDescription = "Settings",
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+        Surface(
+            modifier = Modifier.size(38.dp),
+            shape = CircleShape,
+            color = LightSurfaceVariant
+        ) {
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = "Settings",
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
