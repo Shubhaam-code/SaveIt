@@ -92,12 +92,8 @@ class NotesRepository(
     }
 
     suspend fun deleteFolder(folderId: Long): FolderActionResult {
-        val noteCount = noteDao.countByFolder(folderId)
-        if (noteCount > 0) {
-            return FolderActionResult.Error(
-                "Cannot delete folder with $noteCount note(s). Move or delete its notes first."
-            )
-        }
+        // Delete folder's notes first to satisfy ForeignKey.RESTRICT without leaving orphaned notes.
+        noteDao.deleteByFolder(folderId)
         folderDao.deleteById(folderId)
         if (activeFolderPreferences.activeFolderId.first() == folderId) {
             activeFolderPreferences.setActiveFolderId(null)

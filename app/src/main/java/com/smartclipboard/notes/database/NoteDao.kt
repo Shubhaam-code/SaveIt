@@ -41,4 +41,7 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE id = :noteId")
     suspend fun deleteById(noteId: Long): Int
+
+    @Query("DELETE FROM notes WHERE folderId = :folderId")
+    suspend fun deleteByFolder(folderId: Long): Int
 }
