@@ -8,6 +8,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +58,14 @@ class MainActivity : ComponentActivity() {
         SmartNotesViewModel.Factory(applicationContext)
     }
 
+    // Only auto-check clipboard when entering/returning to the app, not when closing in-app dialogs.
+    private var shouldCheckClipboardOnFocus = true
+
+    override fun onStart() {
+        super.onStart()
+        shouldCheckClipboardOnFocus = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -79,7 +89,7 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(showBrandedSplash) {
                 if (showBrandedSplash) {
-                    delay(650)
+                    delay(450)
                     showBrandedSplash = false
                 }
             }
@@ -90,16 +100,22 @@ class MainActivity : ComponentActivity() {
                     controller.isAppearanceLightStatusBars = true
                     controller.isAppearanceLightNavigationBars = true
                 }
-                if (showBrandedSplash) {
-                    SaveItSplashScreen()
-                } else {
-                    AppNavigation(
-                        uiState = uiState,
-                        viewModel = viewModel,
-                        onManualReadClipboard = {
-                            captureFromForegroundClipboard(manual = true)
-                        }
-                    )
+                Crossfade(
+                    targetState = showBrandedSplash,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "splash_crossfade"
+                ) { isSplash ->
+                    if (isSplash) {
+                        SaveItSplashScreen()
+                    } else {
+                        AppNavigation(
+                            uiState = uiState,
+                            viewModel = viewModel,
+                            onManualReadClipboard = {
+                                captureFromForegroundClipboard(manual = true)
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -113,8 +129,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && viewModel.uiState.value.autoCaptureEnabled) {
-            captureFromForegroundClipboard(manual = false)
+        if (hasFocus && shouldCheckClipboardOnFocus) {
+            shouldCheckClipboardOnFocus = false
+            if (viewModel.uiState.value.autoCaptureEnabled) {
+                captureFromForegroundClipboard(manual = false)
+            }
         }
     }
 
@@ -128,7 +147,8 @@ class MainActivity : ComponentActivity() {
             is ClipboardReadResult.Success -> {
                 viewModel.saveCapturedText(
                     text = result.text,
-                    source = ClipboardCaptureHelper.SOURCE_FOREGROUND_CLIPBOARD
+                    source = ClipboardCaptureHelper.SOURCE_FOREGROUND_CLIPBOARD,
+                    showDuplicateMessage = manual
                 )
             }
 

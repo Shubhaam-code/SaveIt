@@ -52,7 +52,9 @@ object ClipboardCaptureHelper {
             }
         }
 
-        val rawText = clip.getItemAt(0).coerceToText(context)?.toString()?.trim()
+        val rawText = runCatching {
+            clip.getItemAt(0).coerceToText(context)?.toString()?.trim()
+        }.getOrNull()
         return if (rawText.isNullOrEmpty()) {
             ClipboardReadResult.Empty
         } else {

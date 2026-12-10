@@ -1,7 +1,6 @@
 package com.smartclipboard.notes.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,13 +50,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.smartclipboard.notes.R
 import com.smartclipboard.notes.data.FolderEntity
 import com.smartclipboard.notes.ui.SmartNotesUiState
 import com.smartclipboard.notes.ui.components.DeleteConfirmDialog
@@ -212,7 +208,10 @@ fun HomeScreen(
                         )
                     }
                 } else {
-                    items(folderRows) { rowFolders ->
+                    items(
+                        items = folderRows,
+                        key = { row -> "row_${row.first().id}" }
+                    ) { rowFolders ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -350,30 +349,21 @@ private fun SaveItHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painter = painterResource(id = R.drawable.saveit_logo),
-                contentDescription = "SaveIt logo",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(42.dp)
+        Column {
+            Text(
+                text = "SaveIt",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+                color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "SaveIt",
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Capture • Organize • Learn",
-                    fontSize = 11.5.sp,
-                    letterSpacing = 0.2.sp,
-                    color = BrandPurple.copy(alpha = 0.78f),
-                    fontWeight = FontWeight.Medium
-                )
-            }
+            Text(
+                text = "Capture • Organize • Learn",
+                fontSize = 11.5.sp,
+                letterSpacing = 0.2.sp,
+                color = BrandPurple.copy(alpha = 0.78f),
+                fontWeight = FontWeight.Medium
+            )
         }
 
         Surface(

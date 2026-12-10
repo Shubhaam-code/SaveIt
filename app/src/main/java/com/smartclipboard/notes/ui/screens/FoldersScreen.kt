@@ -148,7 +148,10 @@ fun FoldersScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(folderRows) { rowFolders ->
+                items(
+                    items = folderRows,
+                    key = { row -> "all_row_${row.first().id}" }
+                ) { rowFolders ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)

@@ -7,7 +7,7 @@
 
     <style name="Theme.SaveIt.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/saveit_splash_logo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_empty_icon</item>
         <item name="postSplashScreenTheme">@style/Theme.SmartClipboardNotes</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
