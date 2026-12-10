@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,9 +16,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -42,10 +51,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.smartclipboard.notes.data.FolderEntity
 import com.smartclipboard.notes.data.NoteEntity
-import com.smartclipboard.notes.ui.theme.BrandBlueLight
+import com.smartclipboard.notes.ui.theme.BrandPurpleLight
 import com.smartclipboard.notes.ui.theme.LightBorder
 import com.smartclipboard.notes.ui.theme.LightSurface
 import com.smartclipboard.notes.ui.theme.LightSurfaceVariant
+import com.smartclipboard.notes.ui.theme.PinGold
 import com.smartclipboard.notes.util.DateFormatUtils
 
 @Composable
@@ -53,18 +63,22 @@ fun formatNoteDate(timestamp: Long): String = remember(timestamp) {
     DateFormatUtils.formatNoteTimestamp(timestamp)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NoteListCard(
     note: NoteEntity,
     folderName: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onTogglePin: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onMove: (() -> Unit)? = null,
+    onManageTags: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val showMenu = onEdit != null || onMove != null || onDelete != null
+    val showMenu = onTogglePin != null || onEdit != null || onMove != null || onManageTags != null || onDelete != null
+    val tags = remember(note.tags) { note.tagList() }
 
     Surface(
         modifier = modifier
@@ -73,7 +87,7 @@ fun NoteListCard(
         shape = MaterialTheme.shapes.medium,
         color = LightSurface,
         border = BorderStroke(1.dp, LightBorder),
-        shadowElevation = 1.dp
+        shadowElevation = 2.dp
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -82,14 +96,14 @@ fun NoteListCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = BrandBlueLight
+                    shape = RoundedCornerShape(12.dp),
+                    color = BrandPurpleLight
                 ) {
                     Text(
                         text = folderName,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
 
@@ -99,6 +113,28 @@ fun NoteListCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (onTogglePin != null) {
+                        IconButton(
+                            onClick = onTogglePin,
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = if (note.isPinned) "Unpin note" else "Pin note",
+                                tint = if (note.isPinned) PinGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    } else if (note.isPinned) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Filled.PushPin,
+                            contentDescription = "Pinned",
+                            tint = PinGold,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+
                     if (showMenu) {
                         Box {
                             IconButton(
@@ -114,11 +150,35 @@ fun NoteListCard(
                             }
                             DropdownMenu(
                                 expanded = menuExpanded,
-                                onDismissRequest = { menuExpanded = false }
+                                onDismissRequest = { menuExpanded = false },
+                                containerColor = LightSurface
                             ) {
+                                if (onTogglePin != null) {
+                                    DropdownMenuItem(
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.PushPin,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        text = { Text(if (note.isPinned) "Unpin Note" else "Pin Note") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onTogglePin()
+                                        }
+                                    )
+                                }
                                 if (onEdit != null) {
                                     DropdownMenuItem(
-                                        text = { Text("Edit") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Edit,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        text = { Text("Edit Note") },
                                         onClick = {
                                             menuExpanded = false
                                             onEdit()
@@ -127,15 +187,46 @@ fun NoteListCard(
                                 }
                                 if (onMove != null) {
                                     DropdownMenuItem(
-                                        text = { Text("Move to Folder") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Outlined.DriveFileMove,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        text = { Text("Move Note") },
                                         onClick = {
                                             menuExpanded = false
                                             onMove()
                                         }
                                     )
                                 }
+                                if (onManageTags != null) {
+                                    DropdownMenuItem(
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Label,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        text = { Text("Manage Tags") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onManageTags()
+                                        }
+                                    )
+                                }
                                 if (onDelete != null) {
                                     DropdownMenuItem(
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Delete,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
                                         text = {
                                             Text(
                                                 "Delete",
@@ -154,14 +245,56 @@ fun NoteListCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            Text(
-                text = note.content,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = LightSurfaceVariant
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Description,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(6.dp)
+                            .size(16.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = note.content,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (tags.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    tags.forEach { tag ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = LightSurfaceVariant
+                        ) {
+                            Text(
+                                text = "#$tag",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -234,6 +367,7 @@ fun FolderNameDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = LightSurface,
         title = { Text(title) },
         text = {
             OutlinedTextField(
@@ -261,6 +395,90 @@ fun FolderNameDialog(
 }
 
 @Composable
+fun AddNoteDialog(
+    folderName: String,
+    onDismiss: () -> Unit,
+    onSave: (content: String, tags: String) -> Unit
+) {
+    var content by remember { mutableStateOf("") }
+    var tags by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = LightSurface,
+        title = { Text("Add Note to $folderName") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    label = { Text("Note content") },
+                    minLines = 4,
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = tags,
+                    onValueChange = { tags = it },
+                    label = { Text("Tags (optional, comma-separated)") },
+                    placeholder = { Text("e.g. kotlin, compose") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(content, tags) },
+                enabled = content.isNotBlank()
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+fun ManageTagsDialog(
+    initialTags: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var tags by remember(initialTags) { mutableStateOf(initialTags) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = LightSurface,
+        title = { Text("Manage Tags") },
+        text = {
+            OutlinedTextField(
+                value = tags,
+                onValueChange = { tags = it },
+                label = { Text("Tags (comma-separated)") },
+                placeholder = { Text("e.g. ai, code, research") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(tags) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
 fun DeleteConfirmDialog(
     title: String,
     message: String,
@@ -269,6 +487,7 @@ fun DeleteConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = LightSurface,
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
@@ -294,6 +513,7 @@ fun EditNoteDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = LightSurface,
         title = { Text("Edit Note") },
         text = {
             OutlinedTextField(
@@ -337,6 +557,7 @@ fun FolderPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = LightSurface,
         title = { Text(title) },
         text = {
             if (visibleFolders.isEmpty()) {
@@ -356,8 +577,8 @@ fun FolderPickerDialog(
                                     onSelectFolder(folder)
                                     onDismiss()
                                 },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) BrandBlueLight else LightSurfaceVariant
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) BrandPurpleLight else LightSurfaceVariant
                         ) {
                             Row(
                                 modifier = Modifier

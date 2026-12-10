@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 data class SmartNotesUiState(
     val isLoading: Boolean = true,
     val folders: List<FolderEntity> = emptyList(),
+    val recentFolders: List<FolderEntity> = emptyList(),
     val noteCountsByFolder: Map<Long, Int> = emptyMap(),
     val activeFolder: FolderEntity? = null,
     val allNotes: List<NoteEntity> = emptyList(),
@@ -43,9 +44,14 @@ class SmartNotesViewModel(
         statusMessage
     ) { folders, activeFolder, allNotes, autoCapture, status ->
         val counts = allNotes.groupingBy { it.folderId }.eachCount()
+        val recent = folders.sortedWith(
+            compareByDescending<FolderEntity> { it.lastOpenedAt }
+                .thenByDescending { it.createdAt }
+        )
         SmartNotesUiState(
             isLoading = false,
             folders = folders,
+            recentFolders = recent,
             noteCountsByFolder = counts,
             activeFolder = activeFolder,
             allNotes = allNotes,
@@ -81,6 +87,12 @@ class SmartNotesViewModel(
         viewModelScope.launch {
             repository.setActiveFolder(folder.id)
             statusMessage.value = "Active Folder: ${folder.name}"
+        }
+    }
+
+    fun markFolderOpened(folderId: Long) {
+        viewModelScope.launch {
+            repository.markFolderOpened(folderId)
         }
     }
 
@@ -131,9 +143,36 @@ class SmartNotesViewModel(
         }
     }
 
+    fun createManualNote(folderId: Long, content: String, tags: String) {
+        viewModelScope.launch {
+            when (val result = repository.createManualNote(folderId, content, tags)) {
+                is NoteActionResult.Success -> statusMessage.value = result.message
+                is NoteActionResult.Error -> statusMessage.value = result.message
+            }
+        }
+    }
+
     fun updateNoteContent(noteId: Long, newContent: String) {
         viewModelScope.launch {
             when (val result = repository.updateNoteContent(noteId, newContent)) {
+                is NoteActionResult.Success -> statusMessage.value = result.message
+                is NoteActionResult.Error -> statusMessage.value = result.message
+            }
+        }
+    }
+
+    fun togglePinNote(noteId: Long) {
+        viewModelScope.launch {
+            when (val result = repository.togglePinNote(noteId)) {
+                is NoteActionResult.Success -> statusMessage.value = result.message
+                is NoteActionResult.Error -> statusMessage.value = result.message
+            }
+        }
+    }
+
+    fun updateNoteTags(noteId: Long, tags: String) {
+        viewModelScope.launch {
+            when (val result = repository.updateNoteTags(noteId, tags)) {
                 is NoteActionResult.Success -> statusMessage.value = result.message
                 is NoteActionResult.Error -> statusMessage.value = result.message
             }

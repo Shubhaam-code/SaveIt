@@ -12,18 +12,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val BrandBlue = Color(0xFF2563EB)
-val BrandBlueLight = Color(0xFFEFF6FF)
-val BrandBlueBorder = Color(0xFFBFDBFE)
-val BrandBlueDark = Color(0xFF1E3A8A)
+val BrandPurple = Color(0xFF5B36A8)
+val BrandPurpleLight = Color(0xFFEEE8FA)
+val BrandPurpleContainer = Color(0xFFE9E0F8)
+val BrandPurpleBorder = Color(0xFFD3C4EF)
+val BrandPurpleDark = Color(0xFF3A1E78)
 
-val LightBackground = Color(0xFFF8FAFC)
+val LightBackground = Color(0xFFF6F3FB)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFF1F5F9)
-val LightBorder = Color(0xFFE2E8F0)
+val LightSurfaceVariant = Color(0xFFEEEAF7)
+val LightBorder = Color(0xFFE5DFF0)
 
-val TextPrimary = Color(0xFF0F172A)
-val TextSecondary = Color(0xFF475569)
+val TextPrimary = Color(0xFF1C1929)
+val TextSecondary = Color(0xFF6B647D)
+
+val PinGold = Color(0xFFD97706)
 
 val ErrorRed = Color(0xFFDC2626)
 val ErrorContainerLight = Color(0xFFFEF2F2)
@@ -32,12 +35,12 @@ val ErrorTextDark = Color(0xFF991B1B)
 val SuccessGreen = Color(0xFF15803D)
 val SuccessContainerLight = Color(0xFFDCFCE7)
 
-private val SmartNotesLightColorScheme = lightColorScheme(
-    primary = BrandBlue,
+private val SaveItLightColorScheme = lightColorScheme(
+    primary = BrandPurple,
     onPrimary = Color.White,
-    primaryContainer = BrandBlueLight,
-    onPrimaryContainer = BrandBlueDark,
-    secondary = Color(0xFF3B82F6),
+    primaryContainer = BrandPurpleContainer,
+    onPrimaryContainer = BrandPurpleDark,
+    secondary = Color(0xFF734FC2),
     onSecondary = Color.White,
     secondaryContainer = LightSurfaceVariant,
     onSecondaryContainer = TextPrimary,
@@ -55,23 +58,23 @@ private val SmartNotesLightColorScheme = lightColorScheme(
     onErrorContainer = ErrorTextDark
 )
 
-private val SmartNotesShapes = Shapes(
+private val SaveItShapes = Shapes(
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp)
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp)
 )
 
-private val SmartNotesTypography = Typography(
+private val SaveItTypography = Typography(
     headlineSmall = TextStyle(
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         color = TextPrimary
     ),
     titleLarge = TextStyle(
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 19.sp,
-        lineHeight = 26.sp,
+        lineHeight = 25.sp,
         color = TextPrimary
     ),
     titleMedium = TextStyle(
@@ -81,7 +84,7 @@ private val SmartNotesTypography = Typography(
         color = TextPrimary
     ),
     titleSmall = TextStyle(
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         color = TextPrimary
@@ -121,9 +124,9 @@ fun SmartClipboardNotesTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = SmartNotesLightColorScheme,
-        shapes = SmartNotesShapes,
-        typography = SmartNotesTypography,
+        colorScheme = SaveItLightColorScheme,
+        shapes = SaveItShapes,
+        typography = SaveItTypography,
         content = content
     )
 }
