@@ -261,7 +261,9 @@ fun AppNavigation(
                     uiState = uiState,
                     onToggleAutoCapture = viewModel::setAutoCaptureEnabled,
                     onSetActiveFolder = viewModel::setActiveFolder,
-                    onCreateFolder = viewModel::createFolder,
+                    onCreateFolder = { name, makeActive ->
+                        viewModel.createFolder(name, makeActive, null)
+                    },
                     onManualReadClipboard = onManualReadClipboard,
                     onCleanStorage = viewModel::cleanUnusedStorage
                 )
@@ -277,13 +279,23 @@ fun AppNavigation(
                     uiState = uiState,
                     onBack = { navController.popBackStack() },
                     onFolderOpened = viewModel::markFolderOpened,
+                    onOpenFolder = { targetId ->
+                        if (targetId != folderId) {
+                            navController.navigate(Routes.folderDetails(targetId))
+                        }
+                    },
                     onSetActiveFolder = viewModel::setActiveFolder,
+                    onCreateSubfolder = { name, parentId ->
+                        viewModel.createFolder(name, makeActive = false, parentFolderId = parentId)
+                    },
+                    onRenameFolder = viewModel::renameFolder,
+                    onDeleteFolder = viewModel::deleteFolder,
                     onOpenNote = { noteId ->
                         navController.navigate(Routes.noteDetails(noteId)) {
                             launchSingleTop = true
                         }
                     },
-                    onAddNote = viewModel::createManualNote,
+                    onCreateNote = viewModel::createManualNote,
                     onTogglePinNote = viewModel::togglePinNote,
                     onEditNote = viewModel::updateNote,
                     onDeleteNote = { noteId -> viewModel.deleteNote(noteId) }

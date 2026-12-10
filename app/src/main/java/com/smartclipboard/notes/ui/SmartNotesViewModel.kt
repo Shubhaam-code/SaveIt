@@ -24,8 +24,11 @@ import kotlinx.coroutines.launch
 data class SmartNotesUiState(
     val isLoading: Boolean = true,
     val folders: List<FolderEntity> = emptyList(),
+    val rootFolders: List<FolderEntity> = emptyList(),
     val recentFolders: List<FolderEntity> = emptyList(),
     val noteCountsByFolder: Map<Long, Int> = emptyMap(),
+    val subfolderCountsByFolder: Map<Long, Int> = emptyMap(),
+    val folderPathMap: Map<Long, String> = emptyMap(),
     val activeFolder: FolderEntity? = null,
     val allNotes: List<NoteEntity> = emptyList(),
     val availableTopics: List<String> = emptyList(),
@@ -65,6 +68,23 @@ class SmartNotesViewModel(
         val status = values[5] as String?
 
         val counts = allNotes.groupingBy { it.folderId }.eachCount()
+        val rootFolders = folders.filter { it.parentFolderId == null }
+        val subfolderCounts = folders
+            .mapNotNull { it.parentFolderId }
+            .groupingBy { it }
+            .eachCount()
+        val folderById = folders.associateBy { it.id }
+        val pathMap = folders.associate { folder ->
+            val segments = mutableListOf<String>()
+            var cursor: FolderEntity? = folder
+            var guard = 0
+            while (cursor != null && guard < 32) {
+                segments.add(cursor.name)
+                cursor = cursor.parentFolderId?.let { folderById[it] }
+                guard++
+            }
+            folder.id to segments.reversed().joinToString(" / ")
+        }
         val recent = folders.sortedWith(
             compareByDescending<FolderEntity> { it.lastOpenedAt }
                 .thenByDescending { it.createdAt }
@@ -77,8 +97,11 @@ class SmartNotesViewModel(
         SmartNotesUiState(
             isLoading = false,
             folders = folders,
+            rootFolders = rootFolders,
             recentFolders = recent,
             noteCountsByFolder = counts,
+            subfolderCountsByFolder = subfolderCounts,
+            folderPathMap = pathMap,
             activeFolder = activeFolder,
             allNotes = allNotes,
             availableTopics = topics,
@@ -124,9 +147,9 @@ class SmartNotesViewModel(
         }
     }
 
-    fun createFolder(name: String, makeActive: Boolean = false) {
+    fun createFolder(name: String, makeActive: Boolean = false, parentFolderId: Long? = null) {
         viewModelScope.launch {
-            when (val result = repository.createFolder(name)) {
+            when (val result = repository.createFolder(name, parentFolderId)) {
                 is FolderActionResult.Success -> {
                     if (makeActive && result.folderId != null) {
                         repository.setActiveFolder(result.folderId)
@@ -178,18 +201,18 @@ class SmartNotesViewModel(
         }
     }
 
-    fun createManualNote(folderId: Long, content: String, topic: String) {
+    fun createManualNote(folderId: Long, title: String, content: String, topic: String) {
         viewModelScope.launch {
-            when (val result = repository.createManualNote(folderId, content, topic)) {
+            when (val result = repository.createManualNote(folderId, title, content, topic)) {
                 is NoteActionResult.Success -> statusMessage.value = result.message
                 is NoteActionResult.Error -> statusMessage.value = result.message
             }
         }
     }
 
-    fun updateNote(noteId: Long, newContent: String, newTopic: String) {
+    fun updateNote(noteId: Long, newTitle: String, newContent: String, newTopic: String) {
         viewModelScope.launch {
-            when (val result = repository.updateNote(noteId, newContent, newTopic)) {
+            when (val result = repository.updateNote(noteId, newTitle, newContent, newTopic)) {
                 is NoteActionResult.Success -> statusMessage.value = result.message
                 is NoteActionResult.Error -> statusMessage.value = result.message
             }

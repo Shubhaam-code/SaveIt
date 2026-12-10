@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface NoteDao {
-    @Query("SELECT * FROM notes ORDER BY isPinned DESC, createdAt DESC")
+    @Query("SELECT * FROM notes ORDER BY isPinned DESC, createdAt ASC, id ASC")
     fun observeAll(): Flow<List<NoteEntity>>
 
-    @Query("SELECT * FROM notes WHERE folderId = :folderId ORDER BY isPinned DESC, createdAt DESC")
+    @Query("SELECT * FROM notes WHERE folderId = :folderId ORDER BY isPinned DESC, createdAt ASC, id ASC")
     fun observeByFolder(folderId: Long): Flow<List<NoteEntity>>
 
     @Query("SELECT COUNT(*) FROM notes WHERE folderId = :folderId")
@@ -36,8 +36,18 @@ interface NoteDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(note: NoteEntity): Long
 
-    @Query("UPDATE notes SET content = :newContent, contentHash = :newHash, topic = :newTopic WHERE id = :noteId")
-    suspend fun updateNote(noteId: Long, newContent: String, newHash: String, newTopic: String): Int
+    @Query(
+        "UPDATE notes SET title = :newTitle, content = :newContent, contentHash = :newHash, " +
+            "topic = :newTopic, updatedAt = :updatedAt WHERE id = :noteId"
+    )
+    suspend fun updateNote(
+        noteId: Long,
+        newTitle: String,
+        newContent: String,
+        newHash: String,
+        newTopic: String,
+        updatedAt: Long
+    ): Int
 
     @Query("UPDATE notes SET isPinned = :isPinned WHERE id = :noteId")
     suspend fun setPinned(noteId: Long, isPinned: Boolean): Int

@@ -81,19 +81,28 @@ class NotesRepository(
         }
     }
 
-    suspend fun createFolder(rawName: String): FolderActionResult {
+    suspend fun createFolder(rawName: String, parentFolderId: Long? = null): FolderActionResult {
         val name = rawName.trim()
         if (name.isEmpty()) {
             return FolderActionResult.Error("Folder name cannot be empty")
         }
+        if (parentFolderId != null && folderDao.getById(parentFolderId) == null) {
+            return FolderActionResult.Error("Parent folder not found")
+        }
         val normalized = name.lowercase()
-        if (folderDao.getByNormalizedName(normalized) != null) {
-            return FolderActionResult.Error("Folder \"$name\" already exists")
+        val existing = if (parentFolderId == null) {
+            folderDao.getRootByNormalizedName(normalized)
+        } else {
+            folderDao.getChildByNormalizedName(parentFolderId, normalized)
+        }
+        if (existing != null) {
+            return FolderActionResult.Error("Folder \"$name\" already exists here")
         }
         val newId = folderDao.insert(
             FolderEntity(
                 name = name,
-                nameNormalized = normalized
+                nameNormalized = normalized,
+                parentFolderId = parentFolderId
             )
         )
         refreshStorageUsage()
@@ -105,28 +114,47 @@ class NotesRepository(
         if (newName.isEmpty()) {
             return FolderActionResult.Error("Folder name cannot be empty")
         }
+        val current = folderDao.getById(folderId)
+            ?: return FolderActionResult.Error("Folder not found")
         val normalized = newName.lowercase()
-        val existing = folderDao.getByNormalizedName(normalized)
+        val existing = if (current.parentFolderId == null) {
+            folderDao.getRootByNormalizedName(normalized)
+        } else {
+            folderDao.getChildByNormalizedName(current.parentFolderId, normalized)
+        }
         if (existing != null && existing.id != folderId) {
-            return FolderActionResult.Error("Folder \"$newName\" already exists")
+            return FolderActionResult.Error("Folder \"$newName\" already exists here")
         }
         folderDao.rename(id = folderId, newName = newName, newNormalized = normalized)
         return FolderActionResult.Success("Renamed folder to \"$newName\"")
     }
 
     /**
-     * Atomically deletes a folder and all its notes inside a Room transaction,
-     * then deletes all unreferenced local attachment files and updates storage usage.
+     * Atomically deletes a folder, its entire descendant subfolder hierarchy,
+     * and all associated notes inside a Room transaction (bottom-up post-order),
+     * then cleans up unreferenced local files and updates storage usage.
      */
     suspend fun deleteFolder(folderId: Long): FolderActionResult {
-        val candidateAttachments = noteDao.getAttachmentPathsByFolder(folderId)
-
-        database.withTransaction {
-            noteDao.deleteByFolder(folderId)
-            folderDao.deleteById(folderId)
+        val allFolders = folderDao.getAllSync()
+        val postOrderIds = collectSubtreePostOrder(folderId, allFolders)
+        if (postOrderIds.isEmpty()) {
+            return FolderActionResult.Error("Folder not found")
         }
 
-        if (activeFolderPreferences.activeFolderId.first() == folderId) {
+        val candidateAttachments = mutableListOf<String>()
+        for (id in postOrderIds) {
+            candidateAttachments += noteDao.getAttachmentPathsByFolder(id)
+        }
+
+        database.withTransaction {
+            for (id in postOrderIds) {
+                noteDao.deleteByFolder(id)
+                folderDao.deleteById(id)
+            }
+        }
+
+        val currentActiveId = activeFolderPreferences.activeFolderId.first()
+        if (currentActiveId != null && currentActiveId in postOrderIds) {
             activeFolderPreferences.setActiveFolderId(null)
         }
 
@@ -143,6 +171,24 @@ class NotesRepository(
         }
 
         return FolderActionResult.Success("Folder deleted")
+    }
+
+    private fun collectSubtreePostOrder(
+        rootId: Long,
+        allFolders: List<FolderEntity>
+    ): List<Long> {
+        if (allFolders.none { it.id == rootId }) return emptyList()
+        val childrenByParent = allFolders.groupBy { it.parentFolderId }
+        val result = mutableListOf<Long>()
+        fun dfs(currentId: Long) {
+            val children = childrenByParent[currentId].orEmpty()
+            for (child in children) {
+                dfs(child.id)
+            }
+            result.add(currentId)
+        }
+        dfs(rootId)
+        return result
     }
 
     /**
@@ -187,6 +233,7 @@ class NotesRepository(
      */
     suspend fun createManualNote(
         folderId: Long,
+        rawTitle: String,
         rawContent: String,
         rawTopic: String = ""
     ): NoteActionResult {
@@ -202,12 +249,16 @@ class NotesRepository(
             return NoteActionResult.Error("An identical note already exists in \"${folder.name}\"")
         }
 
+        val now = System.currentTimeMillis()
         val insertedId = noteDao.insert(
             NoteEntity(
                 folderId = folderId,
+                title = rawTitle.trim(),
                 content = trimmed,
                 contentHash = hash,
                 source = "Manual Note",
+                createdAt = now,
+                updatedAt = now,
                 topic = rawTopic.trim()
             )
         )
@@ -221,6 +272,7 @@ class NotesRepository(
 
     suspend fun updateNote(
         noteId: Long,
+        rawNewTitle: String,
         rawNewContent: String,
         rawNewTopic: String
     ): NoteActionResult {
@@ -239,9 +291,11 @@ class NotesRepository(
 
         noteDao.updateNote(
             noteId = noteId,
+            newTitle = rawNewTitle.trim(),
             newContent = trimmed,
             newHash = newHash,
-            newTopic = rawNewTopic.trim()
+            newTopic = rawNewTopic.trim(),
+            updatedAt = System.currentTimeMillis()
         )
         refreshStorageUsage()
         return NoteActionResult.Success("Note updated")

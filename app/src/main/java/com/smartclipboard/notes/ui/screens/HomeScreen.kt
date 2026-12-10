@@ -80,19 +80,20 @@ fun HomeScreen(
     onViewAllFolders: () -> Unit,
     onOpenFolder: (Long) -> Unit,
     onSetActiveFolder: (FolderEntity) -> Unit,
-    onCreateFolder: (String, Boolean) -> Unit,
+    onCreateFolder: (String, Boolean, Long?) -> Unit,
     onRenameFolder: (Long, String) -> Unit,
     onDeleteFolder: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var createAndMakeActive by remember { mutableStateOf(false) }
+    var createSubfolderParent by remember { mutableStateOf<FolderEntity?>(null) }
     var showFolderPicker by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<FolderEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<FolderEntity?>(null) }
 
-    val visibleMyFolders = remember(uiState.folders) {
-        uiState.folders.take(2)
+    val visibleMyFolders = remember(uiState.rootFolders) {
+        uiState.rootFolders.take(2)
     }
     val folderRows = remember(visibleMyFolders) {
         visibleMyFolders.chunked(2)
@@ -134,6 +135,9 @@ fun HomeScreen(
                 item {
                     ActiveFolderCard(
                         activeFolder = uiState.activeFolder,
+                        activeFolderPath = uiState.activeFolder?.let {
+                            uiState.folderPathMap[it.id] ?: it.name
+                        },
                         activeNoteCount = uiState.activeFolder?.let {
                             uiState.noteCountsByFolder[it.id] ?: 0
                         } ?: 0,
@@ -158,7 +162,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "My Folders (${uiState.folders.size})",
+                            text = "My Folders (${uiState.rootFolders.size})",
                             style = MaterialTheme.typography.titleMedium
                         )
                         Surface(
@@ -222,6 +226,7 @@ fun HomeScreen(
                                     noteCount = uiState.noteCountsByFolder[folder.id] ?: 0,
                                     isActive = folder.id == uiState.activeFolder?.id,
                                     onClick = { onOpenFolder(folder.id) },
+                                    onCreateSubfolder = { createSubfolderParent = folder },
                                     onSetActive = { onSetActiveFolder(folder) },
                                     onRename = { renameTarget = folder },
                                     onDelete = { deleteTarget = folder },
@@ -288,8 +293,21 @@ fun HomeScreen(
             confirmLabel = "Create",
             onDismiss = { showCreateDialog = false },
             onConfirm = { name ->
-                onCreateFolder(name, createAndMakeActive)
+                onCreateFolder(name, createAndMakeActive, null)
                 showCreateDialog = false
+            }
+        )
+    }
+
+    createSubfolderParent?.let { parent ->
+        FolderNameDialog(
+            title = "Create Subfolder in ${parent.name}",
+            initialName = "",
+            confirmLabel = "Create",
+            onDismiss = { createSubfolderParent = null },
+            onConfirm = { name ->
+                onCreateFolder(name, false, parent.id)
+                createSubfolderParent = null
             }
         )
     }
@@ -323,8 +341,9 @@ fun HomeScreen(
 
     deleteTarget?.let { target ->
         val count = uiState.noteCountsByFolder[target.id] ?: 0
-        val message = if (count > 0) {
-            "Delete \"${target.name}\" and all $count note(s) inside it?"
+        val subCount = uiState.subfolderCountsByFolder[target.id] ?: 0
+        val message = if (count > 0 || subCount > 0) {
+            "Delete \"${target.name}\" and all subfolders and notes inside it?"
         } else {
             "Delete empty folder \"${target.name}\"?"
         }
@@ -382,9 +401,24 @@ private fun SaveItHeader(
     }
 }
 
+internal fun formatActiveFolderHierarchy(fullPath: String?): String? {
+    val segments = fullPath
+        ?.split(" / ")
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        .orEmpty()
+    if (segments.size <= 1) return null
+    return if (segments.size <= 3) {
+        segments.joinToString(" › ")
+    } else {
+        "${segments.first()} › … › ${segments[segments.size - 2]} › ${segments.last()}"
+    }
+}
+
 @Composable
 private fun ActiveFolderCard(
     activeFolder: FolderEntity?,
+    activeFolderPath: String?,
     activeNoteCount: Int,
     autoCaptureEnabled: Boolean,
     hasAnyFolders: Boolean,
@@ -393,6 +427,9 @@ private fun ActiveFolderCard(
     val isSelected = activeFolder != null
     val containerColor = if (isSelected) BrandPurpleContainer else ErrorContainerLight
     val borderColor = if (isSelected) BrandPurpleBorder else MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
+    val hierarchyPath = remember(activeFolderPath) {
+        formatActiveFolderHierarchy(activeFolderPath)
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -405,7 +442,7 @@ private fun ActiveFolderCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -416,9 +453,13 @@ private fun ActiveFolderCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isSelected) BrandPurple else ErrorTextDark,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
+
+                Spacer(modifier = Modifier.weight(1f))
 
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -437,7 +478,9 @@ private fun ActiveFolderCard(
                         Text(
                             text = if (autoCaptureEnabled) "Auto Capture ON" else "Auto Capture OFF",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -445,23 +488,48 @@ private fun ActiveFolderCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Filled.Folder,
-                    contentDescription = null,
-                    tint = if (isSelected) BrandPurple else ErrorTextDark,
-                    modifier = Modifier.size(42.dp)
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = LightSurface,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isSelected) BrandPurpleBorder else MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
+                    )
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Folder,
+                            contentDescription = null,
+                            tint = if (isSelected) BrandPurple else ErrorTextDark,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = activeFolder?.name ?: "No Active Folder Selected",
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = if (isSelected) MaterialTheme.colorScheme.onSurface else ErrorTextDark,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    if (isSelected && hierarchyPath != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = hierarchyPath,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BrandPurple.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (isSelected) {
                             "$activeNoteCount ${if (activeNoteCount == 1) "note" else "notes"} saved"
@@ -469,17 +537,21 @@ private fun ActiveFolderCard(
                             "Select or create a folder to enable clipboard saving"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isSelected) MaterialTheme.colorScheme.onSurfaceVariant else ErrorTextDark
+                        color = if (isSelected) MaterialTheme.colorScheme.onSurfaceVariant else ErrorTextDark,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Button(
                 onClick = onChangeFolder,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = BrandPurple,
                     contentColor = Color.White
@@ -493,11 +565,14 @@ private fun ActiveFolderCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when {
-                        isSelected || hasAnyFolders -> "Select Folder"
+                        isSelected -> "Change Folder"
+                        hasAnyFolders -> "Select Folder"
                         else -> "Create Folder"
                     },
                     color = Color.White,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Icon(
@@ -516,6 +591,7 @@ private fun FolderGridCard(
     noteCount: Int,
     isActive: Boolean,
     onClick: () -> Unit,
+    onCreateSubfolder: () -> Unit,
     onSetActive: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -568,6 +644,13 @@ private fun FolderGridCard(
                             onClick = {
                                 menuExpanded = false
                                 onClick()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Create Subfolder") },
+                            onClick = {
+                                menuExpanded = false
+                                onCreateSubfolder()
                             }
                         )
                         if (!isActive) {

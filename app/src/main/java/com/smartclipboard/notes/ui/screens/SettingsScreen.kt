@@ -121,7 +121,9 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = uiState.activeFolder?.name ?: "None selected",
+                                text = uiState.activeFolder?.let {
+                                    uiState.folderPathMap[it.id] ?: it.name
+                                } ?: "None selected",
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Spacer(modifier = Modifier.height(2.dp))

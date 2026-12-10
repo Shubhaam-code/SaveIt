@@ -42,6 +42,7 @@ import com.smartclipboard.notes.ui.SmartNotesUiState
 import com.smartclipboard.notes.ui.components.EditNoteDialog
 import com.smartclipboard.notes.ui.components.EmptyStateView
 import com.smartclipboard.notes.ui.components.formatNoteDate
+import com.smartclipboard.notes.ui.components.parseBoldAnnotatedString
 import com.smartclipboard.notes.ui.theme.BrandPurpleLight
 import com.smartclipboard.notes.ui.theme.LightBackground
 import com.smartclipboard.notes.ui.theme.LightBorder
@@ -55,14 +56,16 @@ fun NoteDetailsScreen(
     uiState: SmartNotesUiState,
     onBack: () -> Unit,
     onTogglePin: (Long) -> Unit,
-    onEditNote: (Long, String, String) -> Unit,
+    onEditNote: (Long, String, String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val note = remember(uiState.allNotes, noteId) {
         uiState.allNotes.firstOrNull { it.id == noteId }
     }
-    val folderName = remember(uiState.folders, note?.folderId) {
-        uiState.folders.firstOrNull { it.id == note?.folderId }?.name ?: "Unknown"
+    val folderName = remember(uiState.folderPathMap, uiState.folders, note?.folderId) {
+        note?.folderId?.let { id ->
+            uiState.folderPathMap[id] ?: uiState.folders.firstOrNull { it.id == id }?.name
+        } ?: "Unknown"
     }
 
     var showEditDialog by remember { mutableStateOf(false) }
@@ -173,9 +176,17 @@ fun NoteDetailsScreen(
                             color = LightBorder
                         )
 
+                        if (note.title.isNotBlank()) {
+                            Text(
+                                text = note.title,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
                         SelectionContainer {
                             Text(
-                                text = note.content,
+                                text = parseBoldAnnotatedString(note.content),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
@@ -188,12 +199,12 @@ fun NoteDetailsScreen(
 
     if (showEditDialog && note != null) {
         EditNoteDialog(
+            initialTitle = note.title,
             initialContent = note.content,
             initialTopic = note.topic,
-            existingTopics = uiState.availableTopics,
             onDismiss = { showEditDialog = false },
-            onConfirm = { newContent, newTopic ->
-                onEditNote(note.id, newContent, newTopic)
+            onConfirm = { newTitle, newContent, newTopic ->
+                onEditNote(note.id, newTitle, newContent, newTopic)
                 showEditDialog = false
             }
         )

@@ -11,7 +11,7 @@ import com.smartclipboard.notes.data.NoteEntity
 
 @Database(
     entities = [FolderEntity::class, NoteEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -117,6 +117,53 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Non-destructive migration from v5 to v6:
+         * Adds parentFolderId to folders (hierarchical nesting) and title + updatedAt to notes,
+         * preserving all existing folders and notes.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `folders_new` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `nameNormalized` TEXT NOT NULL,
+                        `parentFolderId` INTEGER,
+                        `createdAt` INTEGER NOT NULL,
+                        `lastOpenedAt` INTEGER NOT NULL,
+                        FOREIGN KEY(`parentFolderId`) REFERENCES `folders`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO `folders_new` (`id`, `name`, `nameNormalized`, `parentFolderId`, `createdAt`, `lastOpenedAt`)
+                    SELECT `id`, `name`, `nameNormalized`, NULL, `createdAt`, `lastOpenedAt` FROM `folders`
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE `folders`")
+                db.execSQL("ALTER TABLE `folders_new` RENAME TO `folders`")
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `index_folders_parentFolderId`
+                    ON `folders` (`parentFolderId`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS `index_folders_parentFolderId_nameNormalized`
+                    ON `folders` (`parentFolderId`, `nameNormalized`)
+                    """.trimIndent()
+                )
+
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `title` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `notes` SET `updatedAt` = `createdAt`")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -124,7 +171,13 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "smart_clipboard_notes.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6
+                    )
                     .build()
                     .also { instance = it }
             }

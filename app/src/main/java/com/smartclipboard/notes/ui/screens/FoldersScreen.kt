@@ -64,17 +64,18 @@ fun FoldersScreen(
     uiState: SmartNotesUiState,
     onOpenFolder: (Long) -> Unit,
     onSetActiveFolder: (FolderEntity) -> Unit,
-    onCreateFolder: (String, Boolean) -> Unit,
+    onCreateFolder: (String, Boolean, Long?) -> Unit,
     onRenameFolder: (Long, String) -> Unit,
     onDeleteFolder: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
+    var createSubfolderParent by remember { mutableStateOf<FolderEntity?>(null) }
     var renameTarget by remember { mutableStateOf<FolderEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<FolderEntity?>(null) }
 
-    val folderRows = remember(uiState.folders) {
-        uiState.folders.chunked(2)
+    val folderRows = remember(uiState.rootFolders) {
+        uiState.rootFolders.chunked(2)
     }
 
     Scaffold(
@@ -85,7 +86,7 @@ fun FoldersScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Folders (${uiState.folders.size})",
+                        text = "Folders (${uiState.rootFolders.size})",
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -159,11 +160,14 @@ fun FoldersScreen(
                         rowFolders.forEach { folder ->
                             val isActive = folder.id == uiState.activeFolder?.id
                             val count = uiState.noteCountsByFolder[folder.id] ?: 0
+                            val subCount = uiState.subfolderCountsByFolder[folder.id] ?: 0
                             AllFoldersGridCard(
                                 folder = folder,
                                 noteCount = count,
+                                subfolderCount = subCount,
                                 isActive = isActive,
                                 onClick = { onOpenFolder(folder.id) },
+                                onCreateSubfolder = { createSubfolderParent = folder },
                                 onSetActive = { onSetActiveFolder(folder) },
                                 onRename = { renameTarget = folder },
                                 onDelete = { deleteTarget = folder },
@@ -186,8 +190,21 @@ fun FoldersScreen(
             confirmLabel = "Create",
             onDismiss = { showCreateDialog = false },
             onConfirm = { name ->
-                onCreateFolder(name, uiState.activeFolder == null)
+                onCreateFolder(name, uiState.activeFolder == null, null)
                 showCreateDialog = false
+            }
+        )
+    }
+
+    createSubfolderParent?.let { parent ->
+        FolderNameDialog(
+            title = "Create Subfolder in ${parent.name}",
+            initialName = "",
+            confirmLabel = "Create",
+            onDismiss = { createSubfolderParent = null },
+            onConfirm = { name ->
+                onCreateFolder(name, false, parent.id)
+                createSubfolderParent = null
             }
         )
     }
@@ -207,8 +224,9 @@ fun FoldersScreen(
 
     deleteTarget?.let { target ->
         val count = uiState.noteCountsByFolder[target.id] ?: 0
-        val message = if (count > 0) {
-            "Delete \"${target.name}\" and all $count note(s) inside it?"
+        val subCount = uiState.subfolderCountsByFolder[target.id] ?: 0
+        val message = if (count > 0 || subCount > 0) {
+            "Delete \"${target.name}\" and all subfolders and notes inside it?"
         } else {
             "Delete empty folder \"${target.name}\"?"
         }
@@ -228,8 +246,10 @@ fun FoldersScreen(
 private fun AllFoldersGridCard(
     folder: FolderEntity,
     noteCount: Int,
+    subfolderCount: Int,
     isActive: Boolean,
     onClick: () -> Unit,
+    onCreateSubfolder: () -> Unit,
     onSetActive: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -284,6 +304,13 @@ private fun AllFoldersGridCard(
                                 onClick()
                             }
                         )
+                        DropdownMenuItem(
+                            text = { Text("Create Subfolder") },
+                            onClick = {
+                                menuExpanded = false
+                                onCreateSubfolder()
+                            }
+                        )
                         if (!isActive) {
                             DropdownMenuItem(
                                 text = { Text("Set as Active") },
@@ -332,14 +359,22 @@ private fun AllFoldersGridCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                val countSummary = buildString {
+                    append("$noteCount ${if (noteCount == 1) "note" else "notes"}")
+                    if (subfolderCount > 0) {
+                        append(" • $subfolderCount sub")
+                    }
+                    if (isActive) {
+                        append(" • Active")
+                    }
+                }
                 Text(
-                    text = if (isActive) {
-                        "$noteCount ${if (noteCount == 1) "note" else "notes"} • Active"
-                    } else {
-                        "$noteCount ${if (noteCount == 1) "note" else "notes"}"
-                    },
+                    text = countSummary,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isActive) BrandPurple else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isActive) BrandPurple else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowForward,

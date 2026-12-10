@@ -26,10 +26,12 @@ data class NoteEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val folderId: Long,
+    val title: String = "",
     val content: String,
     val contentHash: String,
     val source: String,
     val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = createdAt,
     val isPinned: Boolean = false,
     val tags: String = "",
     val topic: String = "",

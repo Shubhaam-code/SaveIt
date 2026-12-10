@@ -12,11 +12,17 @@ interface FolderDao {
     @Query("SELECT * FROM folders ORDER BY createdAt ASC")
     fun observeAll(): Flow<List<FolderEntity>>
 
+    @Query("SELECT * FROM folders ORDER BY createdAt ASC")
+    suspend fun getAllSync(): List<FolderEntity>
+
     @Query("SELECT * FROM folders WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): FolderEntity?
 
-    @Query("SELECT * FROM folders WHERE nameNormalized = :normalized LIMIT 1")
-    suspend fun getByNormalizedName(normalized: String): FolderEntity?
+    @Query("SELECT * FROM folders WHERE parentFolderId IS NULL AND nameNormalized = :normalized LIMIT 1")
+    suspend fun getRootByNormalizedName(normalized: String): FolderEntity?
+
+    @Query("SELECT * FROM folders WHERE parentFolderId = :parentId AND nameNormalized = :normalized LIMIT 1")
+    suspend fun getChildByNormalizedName(parentId: Long, normalized: String): FolderEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(folder: FolderEntity): Long
