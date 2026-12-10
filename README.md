@@ -1,4 +1,4 @@
-# Smart Clipboard Notes (SaveIt)
+# SaveIt
 
 A privacy-first Android application built with **Kotlin**, **Jetpack Compose (Material 3)**, **Room**, **DataStore Preferences**, and **Navigation Compose** that organizes copied and shared text into folders.
 

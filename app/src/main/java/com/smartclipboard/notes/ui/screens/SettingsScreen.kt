@@ -84,7 +84,7 @@ fun SettingsScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Automatically saves eligible clipboard text when Smart Notes gains window focus.",
+                                text = "Automatically saves eligible clipboard text when SaveIt gains window focus.",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -124,12 +124,12 @@ fun SettingsScreen(
             item {
                 SettingsSectionCard(title = "Clipboard Capture Preferences & Privacy") {
                     Text(
-                        text = "• Android 10+ Compliance: Clipboard is read only when Smart Notes has window focus—never silently in the background.",
+                        text = "• Android 10+ Compliance: Clipboard is read only when SaveIt has window focus—never silently in the background.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "• Supported Fallback Actions: Select text in any app and tap 'Save to Smart Notes' (ACTION_PROCESS_TEXT) or use Share (ACTION_SEND).",
+                        text = "• Supported Fallback Actions: Select text in any app and tap 'Save to SaveIt' (ACTION_PROCESS_TEXT) or use Share (ACTION_SEND).",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -154,7 +154,7 @@ fun SettingsScreen(
 
             item {
                 SettingsSectionCard(title = "App Information") {
-                    InfoRow(label = "Application", value = "Smart Clipboard Notes")
+                    InfoRow(label = "Application", value = "SaveIt")
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = 8.dp),
                         color = LightBorder

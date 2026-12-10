@@ -106,7 +106,7 @@ fun HomeScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Smart Notes",
+                        text = "SaveIt",
                         fontWeight = FontWeight.SemiBold
                     )
                 },
@@ -248,7 +248,7 @@ fun HomeScreen(
                         EmptyStateView(
                             icon = Icons.Outlined.ContentPaste,
                             title = "No saved notes yet",
-                            subtitle = "Select text and tap 'Save to Smart Notes', Share to Smart Notes, or copy text and open the app."
+                            subtitle = "Select text and tap 'Save to SaveIt', Share to SaveIt, or copy text and open the app."
                         )
                     }
                 } else {
