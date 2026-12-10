@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,6 +81,7 @@ fun HomeScreen(
     uiState: SmartNotesUiState,
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
+    onViewAllFolders: () -> Unit,
     onOpenFolder: (Long) -> Unit,
     onSetActiveFolder: (FolderEntity) -> Unit,
     onCreateFolder: (String, Boolean) -> Unit,
@@ -90,20 +92,23 @@ fun HomeScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var createAndMakeActive by remember { mutableStateOf(false) }
     var showFolderPicker by remember { mutableStateOf(false) }
-    var showAllFoldersDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<FolderEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<FolderEntity?>(null) }
 
-    val folderRows = remember(uiState.folders) {
-        uiState.folders.chunked(2)
+    val visibleMyFolders = remember(uiState.folders) {
+        uiState.folders.take(2)
+    }
+    val folderRows = remember(visibleMyFolders) {
+        visibleMyFolders.chunked(2)
     }
     val recentFolders = remember(uiState.recentFolders) {
-        uiState.recentFolders.take(4)
+        uiState.recentFolders.take(2)
     }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = LightBackground
+        containerColor = LightBackground,
+        contentWindowInsets = WindowInsets(0)
     ) { innerPadding ->
         if (uiState.isLoading) {
             Box(
@@ -157,10 +162,21 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "My Folders (${uiState.folders.size})",
-                            style = MaterialTheme.typography.titleMedium
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "My Folders (${uiState.folders.size})",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            if (uiState.folders.size > 2) {
+                                TextButton(onClick = onViewAllFolders) {
+                                    Text(
+                                        text = "View More",
+                                        color = BrandPurple,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
                         Surface(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
@@ -246,9 +262,9 @@ fun HomeScreen(
                                 text = "Recent Folders",
                                 style = MaterialTheme.typography.titleMedium
                             )
-                            TextButton(onClick = { showAllFoldersDialog = true }) {
+                            TextButton(onClick = onViewAllFolders) {
                                 Text(
-                                    text = "View All",
+                                    text = "View More",
                                     color = BrandPurple,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -305,20 +321,6 @@ fun HomeScreen(
         )
     }
 
-    if (showAllFoldersDialog) {
-        FolderPickerDialog(
-            title = "All Folders (${uiState.folders.size})",
-            folders = uiState.folders,
-            selectedFolderId = uiState.activeFolder?.id,
-            onDismiss = { showAllFoldersDialog = false },
-            onSelectFolder = { folder -> onOpenFolder(folder.id) },
-            onCreateNewFolder = {
-                createAndMakeActive = uiState.activeFolder == null
-                showCreateDialog = true
-            }
-        )
-    }
-
     renameTarget?.let { target ->
         FolderNameDialog(
             title = "Rename Folder",
@@ -335,7 +337,7 @@ fun HomeScreen(
     deleteTarget?.let { target ->
         val count = uiState.noteCountsByFolder[target.id] ?: 0
         val message = if (count > 0) {
-            "\"${target.name}\" contains $count note(s). Move or delete its notes before deleting this folder."
+            "Delete \"${target.name}\" and all $count note(s) inside it?"
         } else {
             "Delete empty folder \"${target.name}\"?"
         }
@@ -524,10 +526,10 @@ private fun ActiveFolderCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when {
-                        isSelected -> "Change Folder"
-                        hasAnyFolders -> "Select Folder"
+                        isSelected || hasAnyFolders -> "Select Folder"
                         else -> "Create Folder"
                     },
+                    color = Color.White,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.width(6.dp))

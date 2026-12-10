@@ -5,15 +5,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -39,16 +41,20 @@ import androidx.navigation.navArgument
 import com.smartclipboard.notes.ui.SmartNotesUiState
 import com.smartclipboard.notes.ui.SmartNotesViewModel
 import com.smartclipboard.notes.ui.screens.FolderDetailsScreen
+import com.smartclipboard.notes.ui.screens.FoldersScreen
 import com.smartclipboard.notes.ui.screens.HomeScreen
 import com.smartclipboard.notes.ui.screens.NoteDetailsScreen
 import com.smartclipboard.notes.ui.screens.SearchScreen
 import com.smartclipboard.notes.ui.screens.SettingsScreen
 import com.smartclipboard.notes.ui.theme.BrandPurple
+import com.smartclipboard.notes.ui.theme.BrandPurpleDark
+import com.smartclipboard.notes.ui.theme.BrandPurpleLight
 import com.smartclipboard.notes.ui.theme.LightSurface
 import com.smartclipboard.notes.ui.theme.TextSecondary
 
 object Routes {
     const val HOME = "home"
+    const val FOLDERS = "folders"
     const val SEARCH = "search"
     const val SETTINGS = "settings"
     const val FOLDER_DETAILS = "folder/{folderId}"
@@ -67,7 +73,7 @@ private data class BottomNavTab(
 
 private val bottomNavTabs = listOf(
     BottomNavTab(Routes.HOME, "Home", Icons.Filled.Home, Icons.Outlined.Home),
-    BottomNavTab(Routes.SEARCH, "Search", Icons.Outlined.Search, Icons.Outlined.Search),
+    BottomNavTab(Routes.FOLDERS, "Folders", Icons.Filled.Folder, Icons.Outlined.Folder),
     BottomNavTab(Routes.SETTINGS, "Settings", Icons.Outlined.Settings, Icons.Outlined.Settings)
 )
 
@@ -85,7 +91,7 @@ fun AppNavigation(
 
     val showBottomBar = currentDestination?.route in setOf(
         Routes.HOME,
-        Routes.SEARCH,
+        Routes.FOLDERS,
         Routes.SETTINGS
     )
 
@@ -109,7 +115,16 @@ fun AppNavigation(
 
     Scaffold(
         modifier = modifier,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = BrandPurpleDark,
+                    contentColor = Color.White,
+                    actionColor = BrandPurpleLight
+                )
+            }
+        },
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(
@@ -170,8 +185,28 @@ fun AppNavigation(
             composable(Routes.HOME) {
                 HomeScreen(
                     uiState = uiState,
-                    onOpenSearch = { navigateToTopLevel(Routes.SEARCH) },
+                    onOpenSearch = {
+                        navController.navigate(Routes.SEARCH) {
+                            launchSingleTop = true
+                        }
+                    },
                     onOpenSettings = { navigateToTopLevel(Routes.SETTINGS) },
+                    onViewAllFolders = { navigateToTopLevel(Routes.FOLDERS) },
+                    onOpenFolder = { folderId ->
+                        navController.navigate(Routes.folderDetails(folderId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onSetActiveFolder = viewModel::setActiveFolder,
+                    onCreateFolder = viewModel::createFolder,
+                    onRenameFolder = viewModel::renameFolder,
+                    onDeleteFolder = viewModel::deleteFolder
+                )
+            }
+
+            composable(Routes.FOLDERS) {
+                FoldersScreen(
+                    uiState = uiState,
                     onOpenFolder = { folderId ->
                         navController.navigate(Routes.folderDetails(folderId)) {
                             launchSingleTop = true
@@ -187,6 +222,7 @@ fun AppNavigation(
             composable(Routes.SEARCH) {
                 SearchScreen(
                     uiState = uiState,
+                    onBack = { navController.popBackStack() },
                     onOpenFolder = { folderId ->
                         navController.navigate(Routes.folderDetails(folderId)) {
                             launchSingleTop = true
@@ -226,11 +262,9 @@ fun AppNavigation(
                             launchSingleTop = true
                         }
                     },
-                    onAddNote = viewModel::createManualNote,
+                    onAddNote = { fId, content -> viewModel.createManualNote(fId, content, "") },
                     onTogglePinNote = viewModel::togglePinNote,
                     onEditNote = viewModel::updateNoteContent,
-                    onUpdateNoteTags = viewModel::updateNoteTags,
-                    onMoveNote = viewModel::moveNoteToFolder,
                     onDeleteNote = { noteId -> viewModel.deleteNote(noteId) }
                 )
             }
@@ -247,8 +281,6 @@ fun AppNavigation(
                     onCopyMessage = viewModel::setStatusMessage,
                     onTogglePin = viewModel::togglePinNote,
                     onEditNote = viewModel::updateNoteContent,
-                    onUpdateTags = viewModel::updateNoteTags,
-                    onMoveNote = viewModel::moveNoteToFolder,
                     onDeleteNote = { id, onDeleted ->
                         viewModel.deleteNote(id, onDeleted)
                     }
