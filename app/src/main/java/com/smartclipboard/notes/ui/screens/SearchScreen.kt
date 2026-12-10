@@ -17,8 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -38,10 +38,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.smartclipboard.notes.ui.SmartNotesUiState
 import com.smartclipboard.notes.ui.components.EmptyStateView
 import com.smartclipboard.notes.ui.components.NoteListCard
+import com.smartclipboard.notes.ui.theme.BrandPurple
 import com.smartclipboard.notes.ui.theme.LightBackground
 import com.smartclipboard.notes.ui.theme.LightBorder
 import com.smartclipboard.notes.ui.theme.LightSurface
@@ -68,7 +71,10 @@ fun SearchScreen(
 
     val matchingNotes = remember(uiState.allNotes, trimmedQuery) {
         if (trimmedQuery.isEmpty()) emptyList()
-        else uiState.allNotes.filter { it.content.contains(trimmedQuery, ignoreCase = true) }
+        else uiState.allNotes.filter {
+            it.content.contains(trimmedQuery, ignoreCase = true) ||
+                it.tags.contains(trimmedQuery, ignoreCase = true)
+        }
     }
 
     Scaffold(
@@ -76,7 +82,7 @@ fun SearchScreen(
         containerColor = LightBackground,
         topBar = {
             TopAppBar(
-                title = { Text("Search") },
+                title = { Text("Search", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = LightBackground
                 )
@@ -92,7 +98,7 @@ fun SearchScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search folders or note content...") },
+                placeholder = { Text("Search folders, notes, or tags...") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Outlined.Search,
@@ -110,7 +116,7 @@ fun SearchScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = LightSurface,
                     unfocusedContainerColor = LightSurface,
@@ -126,7 +132,7 @@ fun SearchScreen(
                     EmptyStateView(
                         icon = Icons.Outlined.Search,
                         title = "Search your notes",
-                        subtitle = "Find folders by name or search across all saved clipboard text."
+                        subtitle = "Find folders by name or search across all saved clipboard text and tags."
                     )
                 }
 
@@ -153,13 +159,15 @@ fun SearchScreen(
                             }
                             items(matchingFolders, key = { "folder_${it.id}" }) { folder ->
                                 val count = uiState.noteCountsByFolder[folder.id] ?: 0
+                                val isActive = folder.id == uiState.activeFolder?.id
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { onOpenFolder(folder.id) },
                                     shape = MaterialTheme.shapes.medium,
                                     color = LightSurface,
-                                    border = BorderStroke(1.dp, LightBorder)
+                                    border = BorderStroke(1.dp, LightBorder),
+                                    shadowElevation = 1.dp
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -170,10 +178,10 @@ fun SearchScreen(
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(
-                                                imageVector = Icons.Outlined.Folder,
+                                                imageVector = Icons.Filled.Folder,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp)
+                                                tint = if (isActive) BrandPurple else Color(0xFFA09CB0),
+                                                modifier = Modifier.size(22.dp)
                                             )
                                             Spacer(modifier = Modifier.width(10.dp))
                                             Text(

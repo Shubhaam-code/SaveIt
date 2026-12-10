@@ -1,23 +1,33 @@
 package com.smartclipboard.notes.navigation
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -33,7 +43,9 @@ import com.smartclipboard.notes.ui.screens.HomeScreen
 import com.smartclipboard.notes.ui.screens.NoteDetailsScreen
 import com.smartclipboard.notes.ui.screens.SearchScreen
 import com.smartclipboard.notes.ui.screens.SettingsScreen
+import com.smartclipboard.notes.ui.theme.BrandPurple
 import com.smartclipboard.notes.ui.theme.LightSurface
+import com.smartclipboard.notes.ui.theme.TextSecondary
 
 object Routes {
     const val HOME = "home"
@@ -49,13 +61,14 @@ object Routes {
 private data class BottomNavTab(
     val route: String,
     val label: String,
-    val icon: ImageVector
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
 )
 
 private val bottomNavTabs = listOf(
-    BottomNavTab(Routes.HOME, "Home", Icons.Outlined.Home),
-    BottomNavTab(Routes.SEARCH, "Search", Icons.Outlined.Search),
-    BottomNavTab(Routes.SETTINGS, "Settings", Icons.Outlined.Settings)
+    BottomNavTab(Routes.HOME, "Home", Icons.Filled.Home, Icons.Outlined.Home),
+    BottomNavTab(Routes.SEARCH, "Search", Icons.Outlined.Search, Icons.Outlined.Search),
+    BottomNavTab(Routes.SETTINGS, "Settings", Icons.Outlined.Settings, Icons.Outlined.Settings)
 )
 
 @Composable
@@ -99,19 +112,50 @@ fun AppNavigation(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar(containerColor = LightSurface) {
+                NavigationBar(
+                    containerColor = LightSurface,
+                    tonalElevation = 4.dp
+                ) {
                     bottomNavTabs.forEach { tab ->
                         val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                         NavigationBarItem(
                             selected = selected,
                             onClick = { navigateToTopLevel(tab.route) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = Color.Transparent,
+                                selectedTextColor = BrandPurple,
+                                unselectedTextColor = TextSecondary
+                            ),
                             icon = {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.label
-                                )
+                                if (selected) {
+                                    Surface(
+                                        modifier = Modifier.size(38.dp),
+                                        shape = CircleShape,
+                                        color = BrandPurple
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = tab.selectedIcon,
+                                                contentDescription = tab.label,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = tab.unselectedIcon,
+                                        contentDescription = tab.label,
+                                        tint = TextSecondary
+                                    )
+                                }
                             },
-                            label = { Text(tab.label) }
+                            label = {
+                                Text(
+                                    text = tab.label,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            }
                         )
                     }
                 }
@@ -130,11 +174,6 @@ fun AppNavigation(
                     onOpenSettings = { navigateToTopLevel(Routes.SETTINGS) },
                     onOpenFolder = { folderId ->
                         navController.navigate(Routes.folderDetails(folderId)) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOpenNote = { noteId ->
-                        navController.navigate(Routes.noteDetails(noteId)) {
                             launchSingleTop = true
                         }
                     },
@@ -180,13 +219,17 @@ fun AppNavigation(
                     folderId = folderId,
                     uiState = uiState,
                     onBack = { navController.popBackStack() },
+                    onFolderOpened = viewModel::markFolderOpened,
                     onSetActiveFolder = viewModel::setActiveFolder,
                     onOpenNote = { noteId ->
                         navController.navigate(Routes.noteDetails(noteId)) {
                             launchSingleTop = true
                         }
                     },
+                    onAddNote = viewModel::createManualNote,
+                    onTogglePinNote = viewModel::togglePinNote,
                     onEditNote = viewModel::updateNoteContent,
+                    onUpdateNoteTags = viewModel::updateNoteTags,
                     onMoveNote = viewModel::moveNoteToFolder,
                     onDeleteNote = { noteId -> viewModel.deleteNote(noteId) }
                 )
@@ -202,7 +245,9 @@ fun AppNavigation(
                     uiState = uiState,
                     onBack = { navController.popBackStack() },
                     onCopyMessage = viewModel::setStatusMessage,
+                    onTogglePin = viewModel::togglePinNote,
                     onEditNote = viewModel::updateNoteContent,
+                    onUpdateTags = viewModel::updateNoteTags,
                     onMoveNote = viewModel::moveNoteToFolder,
                     onDeleteNote = { id, onDeleted ->
                         viewModel.deleteNote(id, onDeleted)
