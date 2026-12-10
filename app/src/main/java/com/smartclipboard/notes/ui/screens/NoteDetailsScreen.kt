@@ -195,7 +195,7 @@ fun NoteDetailsScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "Source: ${note.source}",
+                            text = "Source: ${note.source} • ${note.content.length} chars",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
