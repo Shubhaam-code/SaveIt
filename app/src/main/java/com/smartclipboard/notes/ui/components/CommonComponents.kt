@@ -46,16 +46,11 @@ import com.smartclipboard.notes.ui.theme.BrandBlueLight
 import com.smartclipboard.notes.ui.theme.LightBorder
 import com.smartclipboard.notes.ui.theme.LightSurface
 import com.smartclipboard.notes.ui.theme.LightSurfaceVariant
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.smartclipboard.notes.util.DateFormatUtils
 
 @Composable
-fun formatNoteDate(timestamp: Long): String {
-    val formatter = remember {
-        SimpleDateFormat("MMM dd, yyyy • HH:mm", Locale.getDefault())
-    }
-    return formatter.format(Date(timestamp))
+fun formatNoteDate(timestamp: Long): String = remember(timestamp) {
+    DateFormatUtils.formatNoteTimestamp(timestamp)
 }
 
 @Composable
