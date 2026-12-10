@@ -12,19 +12,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val BrandPurple = Color(0xFF5B36A8)
-val BrandPurpleLight = Color(0xFFEEE8FA)
-val BrandPurpleContainer = Color(0xFFE9E0F8)
-val BrandPurpleBorder = Color(0xFFD3C4EF)
-val BrandPurpleDark = Color(0xFF3A1E78)
+val BrandPurple = Color(0xFF54258F)
+val BrandPurpleLight = Color(0xFFEEE6FB)
+val BrandPurpleContainer = Color(0xFFE9DDF9)
+val BrandPurpleBorder = Color(0xFFD1BFEF)
+val BrandPurpleDark = Color(0xFF35145F)
 
-val LightBackground = Color(0xFFF6F3FB)
+val LightBackground = Color(0xFFF4EDFC)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFEEEAF7)
-val LightBorder = Color(0xFFE5DFF0)
+val LightSurfaceVariant = Color(0xFFECE3F8)
+val LightBorder = Color(0xFFE3D8F1)
 
-val TextPrimary = Color(0xFF1C1929)
-val TextSecondary = Color(0xFF6B647D)
+val TextPrimary = Color(0xFF20172A)
+val TextSecondary = Color(0xFF665A75)
 
 val PinGold = Color(0xFFD97706)
 

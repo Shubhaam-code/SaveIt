@@ -6,13 +6,39 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.smartclipboard.notes.data.ClipboardCaptureHelper
 import com.smartclipboard.notes.data.ClipboardReadResult
 import com.smartclipboard.notes.navigation.AppNavigation
 import com.smartclipboard.notes.ui.SmartNotesViewModel
+import com.smartclipboard.notes.ui.theme.BrandPurpleDark
+import com.smartclipboard.notes.ui.theme.LightBackground
 import com.smartclipboard.notes.ui.theme.SmartClipboardNotesTheme
+import com.smartclipboard.notes.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
 
 /**
  * Main entry activity preserving:
@@ -27,21 +53,36 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        val launchedFromCaptureIntent = ClipboardCaptureHelper.extractIntentText(intent) != null
         handleIncomingIntent(intent)
 
         setContent {
             val uiState by viewModel.uiState.collectAsState()
+            var showBrandedSplash by rememberSaveable { mutableStateOf(!launchedFromCaptureIntent) }
+
+            LaunchedEffect(showBrandedSplash) {
+                if (showBrandedSplash) {
+                    delay(650)
+                    showBrandedSplash = false
+                }
+            }
+
             SmartClipboardNotesTheme {
-                AppNavigation(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    onManualReadClipboard = {
-                        captureFromForegroundClipboard(manual = true)
-                    }
-                )
+                if (showBrandedSplash) {
+                    SaveItSplashScreen()
+                } else {
+                    AppNavigation(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        onManualReadClipboard = {
+                            captureFromForegroundClipboard(manual = true)
+                        }
+                    )
+                }
             }
         }
     }
@@ -83,5 +124,36 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SaveItSplashScreen() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(LightBackground),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.saveit_splash_logo),
+            contentDescription = "SaveIt official logo",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(132.dp)
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        Text(
+            text = "SaveIt",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = BrandPurpleDark
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Capture • Organize • Learn",
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary
+        )
     }
 }

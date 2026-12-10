@@ -1,6 +1,7 @@
 package com.smartclipboard.notes.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,9 +51,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.smartclipboard.notes.R
 import com.smartclipboard.notes.data.FolderEntity
 import com.smartclipboard.notes.ui.SmartNotesUiState
 import com.smartclipboard.notes.ui.components.DeleteConfirmDialog
@@ -358,20 +362,12 @@ private fun SaveItHeader(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                modifier = Modifier.size(42.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = BrandPurple
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.Save,
-                        contentDescription = "SaveIt logo",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+            Image(
+                painter = painterResource(id = R.drawable.saveit_logo),
+                contentDescription = "SaveIt logo",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(44.dp)
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
