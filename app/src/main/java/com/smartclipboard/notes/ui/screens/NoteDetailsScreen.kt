@@ -19,10 +19,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -125,7 +125,7 @@ fun NoteDetailsScreen(
                             onClick = { showEditDialog = true }
                         )
                         NoteActionButton(
-                            icon = Icons.Outlined.DriveFileMove,
+                            icon = Icons.AutoMirrored.Outlined.DriveFileMove,
                             label = "Move",
                             onClick = { showMoveDialog = true }
                         )
